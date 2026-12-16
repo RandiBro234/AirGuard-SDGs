@@ -14,7 +14,7 @@
 - [x] **Slice 1c:** Backend FastAPI inti (`/api/overview`, `/api/ews`, `/api/geojson`)
 - [ ] **Slice 1d:** Frontend React + Vite (Beranda & EWS H+1/H+2 + Peta GeoJSON)
 - [x] **Slice 2:** Pipeline harian 06:00 WIB (Open-Meteo polutan+cuaca, inferensi 4 model, Telegram Bot GPS)
-- [ ] **Slice 3:** Halaman Proyeksi Musiman & Analitik/Evaluasi
+- [x] **Slice 3:** Endpoint Proyeksi Musiman, Analitik/Evaluasi, dan Tren Grafik Line (`/api/tren`)
 - [ ] **Slice 4:** Hybrid Chatbot (SQL Tool + `pgvector` RAG)
 
 ---
@@ -75,6 +75,20 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
   - `backend/telegram_bot.py` — Long Polling (`getUpdates`) di localhost tanpa webhook; user `/start` → kirim lokasi GPS → cocokkan kab/kota terdekat via *Haversine* → simpan `dim_telegram_subscriber`; kirim laporan harian personal + alert `> 55,4 µg/m³` + ringkasan Jawa ke admin jika diset.
   - `backend/routers/pipeline.py` — `POST /api/pipeline/run` (trigger manual) & `GET /api/telegram/logs` (audit `fact_notifikasi_telegram`).
   - `backend/main.py` — pasang `lifespan` untuk scheduler harian jam `06:00 WIB` + polling bot Telegram.
-- **Verifikasi:** Uji *Haversine* (`Kota Surabaya, 0.6 km`), format laporan personal, `POST /api/pipeline/run?skip_scrape=true` (`238` prediksi tersimpan), dan `GET /api/telegram/logs` (`jumlah_wilayah_alert = 38`). Live API di `http://localhost:8000/docs` sudah aktif memuat 7 endpoint.
+- **Verifikasi & Backfill Live (2026-12-16):**
+  - Menambahkan parameter `days_back` (1–90) pada `POST /api/pipeline/run` dan dukungan multi-hari di `run_inference`.
+  - Menjalankan backfill Open-Meteo `days_back=56` (`2026-10-21` s/d `2026-12-16`): `6.783` observasi polutan + cuaca masuk (`total_obs = 189.924`) dan `13.328` prediksi H+1/H+2 tersimpan (target `2026-12-17` & `2026-12-18`).
+  - Uji bot Telegram `@airguard_jawa_ews_bot` berhasil: share GPS tersimpan di `dim_telegram_subscriber` (`Kota Malang`), broadcast sukses (`subscriber_terkirim: 1`, `jumlah_wilayah_alert: 52`).
 
-**Status saat ini:** Backend inti + Pipeline + Bot Telegram GPS siap (tinggal isi `TELEGRAM_BOT_TOKEN` di `.env` saat uji bot nyata). Siap lanjut **Slice 3** (endpoint `/api/proyeksi` & `/api/analitik`), **Slice 4** (Chatbot RAG), atau **Slice 1d** (Frontend React).
+### 7. Endpoint Proyeksi, Analitik & Tren Grafik Line (Slice 3)
+- **File baru:** `backend/routers/analytics.py`, `backend/routers/analytics_router.py`; update `backend/schemas.py`, `backend/routers/ews.py`, `backend/main.py`.
+- **`GET /api/proyeksi?provinsi=&kode_kabkota=`:** seri harian 120 hari historis + proyeksi musiman 30 hari ke depan (rata-rata & pita simpangan baku klimatologi bulanan), garis ambang `15.5`/`55.4 µg/m³`, kalender risiko bulanan per tahun (`53` sel), klimatologi 12 bulan, dan rekomendasi kebijakan otomatis.
+- **`GET /api/analitik?provinsi=&kode_kabkota=`:** metrik Test 2026 (N=41.531 H+1 / 41.412 H+2):
+  - H+1: MAE `8.6316`, RMSE `11.6466`, R² `0.7463`, Bias `-1.978`, Skill vs Persistence `0.0481`, Acc `0.8360`, Macro F1 `0.7718`.
+  - H+2: MAE `10.6569`, RMSE `14.3083`, R² `0.6173`, Bias `-3.1999`, Skill vs Persistence `0.0945`, Acc `0.7956`, Macro F1 `0.6813`.
+  - Termasuk `confusion_matrix` 5 kategori BMKG, tren aktual vs prediksi 90 hari, galat per bulan & provinsi, feature importance, korelasi polutan/cuaca, dan episode polusi beruntun.
+- **`GET /api/tren?kode_kabkota=&provinsi=&days=90`:** endpoint khusus grafik line berisi aktual, prediksi H+1, prediksi H+2 (termasuk titik terusan `2026-12-17` & `2026-12-18`), pita residual empiris 10–90%, kategori BMKG, musim, dan flag alert `> 55.4`.
+- **Update `GET /api/ews/{kode_kabkota}`:** tambah `pm25_ma7`, `kategori_aktual`, garis ambang `batas_waspada`/`batas_bahaya`, dan `riwayat_harian` (nilai dibulatkan 2 desimal).
+- **Verifikasi:** Semua endpoint (`/api/proyeksi`, `/api/analitik`, `/api/tren`, `/api/ews/{kode}`) lulus uji `TestClient` dan sudah aktif di `http://localhost:8000/docs` (10 path).
+
+**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Siap ke **Slice 1d** (Frontend React + grafik line aktual/prediksi) atau **Slice 4** (Hybrid Chatbot RAG).

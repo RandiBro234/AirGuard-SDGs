@@ -9,10 +9,11 @@ router = APIRouter(prefix="/api", tags=["pipeline-telegram"])
 
 @router.post("/pipeline/run")
 def trigger_pipeline(
+    days_back: int = Query(default=16, ge=1, le=90),
     skip_scrape: bool = Query(default=False),
     send_telegram: bool = Query(default=True),
 ):
-    result = run_daily_pipeline(skip_scrape=skip_scrape)
+    result = run_daily_pipeline(days_back=days_back, skip_scrape=skip_scrape)
     if send_telegram:
         result["telegram"] = broadcast_daily_notifications()
     return result

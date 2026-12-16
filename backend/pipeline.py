@@ -102,6 +102,8 @@ def scrape_open_meteo(start_date: date, end_date: date) -> pd.DataFrame:
 
     frames: list[pd.DataFrame] = []
     for i in range(0, len(wilayah_rows), BATCH_SIZE):
+        if i > 0:
+            time.sleep(0.5)
         batch = wilayah_rows[i:i + BATCH_SIZE]
         lats = ",".join(f"{r['latitude']:.5f}" for r in batch)
         lons = ",".join(f"{r['longitude']:.5f}" for r in batch)
@@ -221,7 +223,7 @@ def upsert_observasi(df: pd.DataFrame) -> int:
     return len(rows)
 
 
-def run_inference(input_date: date | None = None) -> dict[str, Any]:
+def run_inference(input_date: date | None = None, days_back: int = 1) -> dict[str, Any]:
     with get_conn() as conn, conn.cursor() as cur:
         if input_date is None:
             cur.execute(
@@ -233,7 +235,8 @@ def run_inference(input_date: date | None = None) -> dict[str, Any]:
             )
             input_date = cur.fetchone()["max_tgl"]
 
-        hist_start = input_date - timedelta(days=20)
+        eval_start = input_date - timedelta(days=max(days_back - 1, 0))
+        hist_start = eval_start - timedelta(days=20)
         cur.execute(
             """
             SELECT
@@ -250,7 +253,7 @@ def run_inference(input_date: date | None = None) -> dict[str, Any]:
         )
         df = pd.DataFrame(cur.fetchall())
         if df.empty:
-            return {"input_date": input_date, "predictions_saved": 0}
+            return {"input_date": str(input_date), "predictions_saved": 0}
 
         cur.execute("SELECT jenis_model, horizon_hari, model_id FROM dim_model WHERE is_active = TRUE")
         model_map = {(r["jenis_model"], r["horizon_hari"]): r["model_id"] for r in cur.fetchall()}
@@ -268,37 +271,41 @@ def run_inference(input_date: date | None = None) -> dict[str, Any]:
     df["hari_dalam_tahun"] = df["tanggal"].dt.dayofyear
     df["akhir_pekan"] = (df["hari_dalam_minggu"] >= 5).astype(int)
 
-    snap = df[df["tanggal"].dt.date == input_date].dropna(subset=FITUR).copy()
+    snap = df[df["tanggal"].dt.date >= eval_start].dropna(subset=FITUR).copy()
     if snap.empty:
-        return {"input_date": input_date, "predictions_saved": 0}
+        return {"input_date": str(input_date), "predictions_saved": 0}
 
     X = snap[FITUR]
     models = load_models()
     wil_ids = snap["wilayah_id"].astype(int).tolist()
-    in_id = int(input_date.strftime("%Y%m%d"))
-    target_dates = [input_date + timedelta(days=1), input_date + timedelta(days=2)]
+    in_dates = snap["tanggal"].dt.date.tolist()
+    needed_dates: set[date] = set(in_dates)
 
     pred_rows = []
     for h in (1, 2):
         pm_arr = np.clip(models[f"reg_{h}"].predict(X), 0, None)
         cls_arr = models[f"cls_{h}"].predict(X)
         prob_arr = models[f"cls_{h}"].predict_proba(X)
-        tgt_date = input_date + timedelta(days=h)
-        tgt_id = int(tgt_date.strftime("%Y%m%d"))
+        delta = timedelta(days=h)
         m_reg_id = model_map.get(("regresi", h))
         m_cls_id = model_map.get(("klasifikasi", h))
 
-        for i, wil_id in enumerate(wil_ids):
+        for i, (wil_id, d_in) in enumerate(zip(wil_ids, in_dates)):
+            tgt_date = d_in + delta
+            needed_dates.add(tgt_date)
             pm_val = float(pm_arr[i])
             p = prob_arr[i]
             pred_rows.append((
-                wil_id, in_id, tgt_id, h, m_reg_id, m_cls_id,
+                wil_id,
+                int(d_in.strftime("%Y%m%d")),
+                int(tgt_date.strftime("%Y%m%d")),
+                h, m_reg_id, m_cls_id,
                 kategori_bmkg(pm_val), pm_val, int(cls_arr[i]),
                 json.dumps({"baik": round(float(p[0]), 4), "sedang": round(float(p[1]), 4), "tidak_sehat": round(float(p[2]), 4)}),
             ))
 
     with get_conn() as conn, conn.cursor() as cur:
-        _ensure_dim_waktu(cur, [input_date, *target_dates])
+        _ensure_dim_waktu(cur, list(needed_dates))
         cur.executemany(
             """
             INSERT INTO fact_prediksi_pm25 (
@@ -325,7 +332,7 @@ def run_inference(input_date: date | None = None) -> dict[str, Any]:
             FROM fact_observasi_harian o
             WHERE p.wilayah_id = o.wilayah_id
               AND p.waktu_target_id = o.waktu_id
-              AND p.pm25_aktual IS NULL
+              AND (p.pm25_aktual IS NULL OR p.pm25_aktual <> o.pm2_5)
             """
         )
         conn.commit()
@@ -340,7 +347,7 @@ def run_daily_pipeline(days_back: int = 16, skip_scrape: bool = False) -> dict[s
         start_d = now_wib - timedelta(days=days_back)
         df_raw = scrape_open_meteo(start_d, now_wib)
         obs_count = upsert_observasi(df_raw)
-    inf_res = run_inference()
+    inf_res = run_inference(days_back=1 if skip_scrape else days_back)
     return {
         "ran_at": datetime.now(WIB).isoformat(),
         "observasi_upserted": obs_count,

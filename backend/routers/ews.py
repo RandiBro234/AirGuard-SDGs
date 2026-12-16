@@ -195,11 +195,13 @@ def get_ews_detail(kode_kabkota: str):
             SELECT
                 t.tanggal,
                 o.pm2_5 AS pm25_aktual,
+                ko.nama_kategori AS kategori_aktual,
                 p1.pm25_prediksi AS pm25_pred_h1,
                 p2.pm25_prediksi AS pm25_pred_h2
             FROM dim_wilayah w
             JOIN fact_observasi_harian o ON o.wilayah_id = w.wilayah_id
             JOIN dim_waktu t ON o.waktu_id = t.waktu_id
+            JOIN dim_kategori_bmkg ko ON o.kategori_id = ko.kategori_id
             LEFT JOIN fact_prediksi_pm25 p1
                 ON p1.wilayah_id = w.wilayah_id AND p1.waktu_target_id = o.waktu_id AND p1.horizon_hari = 1
             LEFT JOIN fact_prediksi_pm25 p2
@@ -212,12 +214,26 @@ def get_ews_detail(kode_kabkota: str):
         )
         hist = list(reversed(cur.fetchall()))
 
+    # Moving average 7 hari untuk melengkapi grafik line aktual
+    aktual_vals = [h["pm25_aktual"] for h in hist]
+    for idx, h in enumerate(hist):
+        if h["pm25_aktual"] is not None:
+            h["pm25_aktual"] = round(float(h["pm25_aktual"]), 2)
+        if h["pm25_pred_h1"] is not None:
+            h["pm25_pred_h1"] = round(float(h["pm25_pred_h1"]), 2)
+        if h["pm25_pred_h2"] is not None:
+            h["pm25_pred_h2"] = round(float(h["pm25_pred_h2"]), 2)
+        if idx >= 6 and all(v is not None for v in aktual_vals[idx - 6:idx + 1]):
+            h["pm25_ma7"] = round(sum(aktual_vals[idx - 6:idx + 1]) / 7, 2)
+
     return WilayahDetailOut(
         ringkasan=EwsRow(**match),
         tanggal_observasi=meta["tanggal_observasi"],
         tanggal_h1=meta["tanggal_h1"],
         tanggal_h2=meta["tanggal_h2"],
-        riwayat_30h=[TrendPoint(**h) for h in hist],
+        batas_waspada=15.5,
+        batas_bahaya=55.4,
+        riwayat_harian=[TrendPoint(**h) for h in hist],
     )
 
 

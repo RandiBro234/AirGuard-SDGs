@@ -76,16 +76,16 @@ AirGuard v2 mengubah sistem menjadi platform peringatan dini (*Early Warning Sys
   - `150,5 – 250,4 µg/m³` → **Sangat Tidak Sehat** (Alert Trigger)
   - `> 250,4 µg/m³` → **Berbahaya** (Alert Trigger)
 
-### 4.3 Notifikasi & Alert Telegram Harian
-- **Jadwal:** Dikirim otomatis tiap selesai pipeline pukul **06:00 WIB** (maks. 06:15 WIB).
-- **Isi Pesan Ringkasan Harian (selalu dikirim 1x/hari):**
-  - Tanggal laporan, jumlah wilayah dipantau (`119`), dan rata-rata PM2.5 Pulau Jawa hari ini.
-  - Distribusi status wilayah untuk **Hari Ini**, **Besok (H+1)**, dan **Lusa (H+2)** (jumlah kab/kota per kategori).
-  - Top 5 kab/kota dengan nilai PM2.5 prediksi tertinggi besok & lusa beserta nilainya (µg/m³).
-- **Alert Kondisi Kritis (otomatis terpicu / lampiran menonjol):**
-  - Aktif jika ada ≥ 1 kab/kota dengan PM2.5 aktual hari ini **atau** prediksi H+1 **atau** prediksi H+2 `> 55,4 µg/m³` (kategori Tidak Sehat ke atas).
-  - Menyebutkan daftar wilayah terdampak, nilai PM2.5, horizon waktu (Hari ini / H+1 / H+2), dan ringkasan anjuran proteksi (masker N95/KN95, batasi aktivitas luar ruang).
-- **Audit:** Setiap pengiriman (status sukses/gagal, isi ringkas, jumlah wilayah alert) dicatat di `fact_notifikasi_telegram`.
+### 4.3 Notifikasi & Alert Telegram Harian (Berbasis GPS Lokal + Ringkasan)
+- **Mode Koneksi Lokal:** Menggunakan **Telegram Long Polling (`getUpdates`)** via `httpx` di dalam FastAPI sehingga berjalan di `localhost` tanpa domain publik/HTTPS webhook.
+- **Alur Berbasis Lokasi GPS User:**
+  1. User mengirim `/start` -> bot menampilkan tombol **"Kirim Lokasi Saya"** (`request_location: true`).
+  2. Saat user membagikan lokasi GPS `(latitude, longitude)`, backend mencari titik terdekat di `dim_wilayah` (jarak *Haversine*), menyimpannya ke `dim_telegram_subscriber`, lalu langsung membalas status PM2.5 **hari ini**, **H+1**, **H+2**, dan anjuran kesehatan wilayah tersebut.
+  3. Perintah tambahan: `/cek` (cek ulang kota tersimpan) dan `/berhenti` (nonaktifkan langganan harian).
+- **Jadwal Harian (06:00 WIB):**
+  - **Personal (per subscriber GPS):** kirim laporan wilayah masing-masing + alert tegas jika hari ini, H+1, atau H+2 `> 55,4 µg/m³`.
+  - **Ringkasan Jawa (opsional `TELEGRAM_CHAT_ID`):** kirim 1 ringkasan Pulau Jawa (rata-rata PM2.5, distribusi status hari ini/H+1/H+2, top 5 wilayah tertinggi, plus daftar wilayah alert `> 55,4 µg/m³`).
+- **Endpoint & Audit:** `POST /api/pipeline/run` (tes manual), `GET /api/telegram/logs` (baca `fact_notifikasi_telegram`).
 
 ### 4.4 Skema Database PostgreSQL (Star Schema)
 Menggunakan arsitektur Star Schema untuk memisahkan entitas deskriptif (*dimension*) dari data deret waktu pengukuran dan prediksi (*fact*):
@@ -94,7 +94,8 @@ Menggunakan arsitektur Star Schema untuk memisahkan entitas deskriptif (*dimensi
   1. `dim_wilayah` (`wilayah_id` PK, `kode_kabkota` UNIQUE, `nama_kabkota`, `provinsi`, `tipe`, `latitude`, `longitude`, `elevasi_m`, `luas_km2`, `penduduk`, `zona_klaster`, `grid_id`)
   2. `dim_waktu` (`waktu_id` PK YYYYMMDD, `tanggal` DATE UNIQUE, `tahun`, `bulan`, `nama_bulan`, `kuartal`, `hari_dalam_minggu`, `hari_dalam_tahun`, `akhir_pekan`, `musim`)
   3. `dim_kategori_bmkg` (`kategori_id` PK, `kode_kategori`, `nama_kategori`, `batas_bawah`, `batas_atas`, `warna_hex`, `is_alert`, `rekomendasi_kesehatan`)
-  4. `dim_model` (`model_id` PK, `nama_model`, `horizon_hari` [1|2], `versi`, `parameter_json`, `mae_test`, `rmse_test`, `r2_test`, `trained_at`, `is_active`)
+  4. `dim_model` (`model_id` PK, `nama_model`, `jenis_model`, `horizon_hari` [1|2], `versi`, `metrics_json`, `trained_at`, `is_active`)
+  5. `dim_telegram_subscriber` (`chat_id` PK, `username`, `first_name`, `wilayah_id` FK, `latitude`, `longitude`, `is_active`, `updated_at`)
 - **Tabel Fakta:**
   1. `fact_observasi_harian` (`observasi_id` PK, `wilayah_id` FK, `waktu_id` FK, `kategori_id` FK, `pm2_5`, `pm10`, `carbon_monoxide`, `nitrogen_dioxide`, `sulphur_dioxide`, `ozone`, `temperature_2m`, `relative_humidity_2m`, `precipitation`, `wind_speed_10m`, `wind_direction_10m`, `surface_pressure`, `cloud_cover`, `sumber_data`, `ingested_at`) — UNIQUE `(wilayah_id, waktu_id)`
   2. `fact_prediksi_pm25` (`prediksi_id` PK, `wilayah_id` FK, `waktu_input_id` FK, `waktu_target_id` FK, `horizon_hari` [1|2], `model_id` FK, `kategori_pred_id` FK, `pm25_prediksi`, `pm25_aktual` NULLABLE, `selisih_error` NULLABLE, `created_at`) — UNIQUE `(wilayah_id, waktu_target_id, horizon_hari, model_id)`

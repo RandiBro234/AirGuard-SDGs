@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS dim_model (
     UNIQUE (nama_model, horizon_hari, versi)
 );
 
+CREATE TABLE IF NOT EXISTS dim_telegram_subscriber (
+    chat_id       BIGINT PRIMARY KEY,
+    username      TEXT,
+    first_name    TEXT,
+    wilayah_id    INT NOT NULL REFERENCES dim_wilayah(wilayah_id),
+    latitude      DOUBLE PRECISION NOT NULL,
+    longitude     DOUBLE PRECISION NOT NULL,
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ============================================================
 -- FACT TABLES
 -- ============================================================

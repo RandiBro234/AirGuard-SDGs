@@ -10,10 +10,10 @@
 - [x] **Persiapan & Pembersihan Repo** (`941f54b`)
 - [x] **Modeling 4/4 Lengkap (H+1 & H+2)** (`5646213`)
 - [x] **Infrastruktur DB & Container (Schema + Docker)** (`b214774`)
-- [x] **Slice 1b:** Seed CSV historis ke PostgreSQL (`db/seed.py`) + verifikasi Docker DB
-- [ ] **Slice 1c:** Backend FastAPI inti (`/api/overview`, `/api/ews`, `/api/geojson`)
+- [x] **Slice 1b:** Seed CSV historis ke PostgreSQL (`db/seed.py`) + verifikasi Docker DB (`2b16306`)
+- [x] **Slice 1c:** Backend FastAPI inti (`/api/overview`, `/api/ews`, `/api/geojson`)
 - [ ] **Slice 1d:** Frontend React + Vite (Beranda & EWS H+1/H+2 + Peta GeoJSON)
-- [ ] **Slice 2:** Pipeline harian 06:00 WIB (Open-Meteo polutan+cuaca, inferensi 4 model, Telegram Bot)
+- [x] **Slice 2:** Pipeline harian 06:00 WIB (Open-Meteo polutan+cuaca, inferensi 4 model, Telegram Bot GPS)
 - [ ] **Slice 3:** Halaman Proyeksi Musiman & Analitik/Evaluasi
 - [ ] **Slice 4:** Hybrid Chatbot (SQL Tool + `pgvector` RAG)
 
@@ -59,4 +59,22 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
   - `fact_prediksi_pm25`: `70.210` baris (`2026-01-01` s/d target `2026-10-23` & `2026-10-24`)
 - **Verifikasi query:** Join Star Schema `input_date = 2026-10-22` (H+1 -> `2026-10-23`) mengembalikan 6 teratas sekitar `85,41 - 85,71 µg/m³` (`Tidak Sehat`).
 
-**Status saat ini:** `airguard_db` aktif dan terisi. Siap masuk **Slice 1c** (Backend FastAPI inti: `/api/overview`, `/api/ews`, `/api/geojson`).
+### 5. Backend FastAPI Inti (Slice 1c)
+- **File baru:** `backend/requirements.txt`, `backend/__init__.py`, `backend/db.py`, `backend/schemas.py`, `backend/routers/ews.py`, `backend/main.py`.
+- **Endpoint aktif & terverifikasi via `TestClient` ke `airguard_db`:**
+  - `GET /api/health` → `{"status":"ok","database":"connected"}`
+  - `GET /api/overview` → KPI `119` wilayah, `183.379` observasi, distribusi hari ini/H+1/H+2, top 4 H+1, kategori BMKG, metadata 4 model.
+  - `GET /api/ews?provinsi=&horizon=` → data EWS seluruh 119 kab/kota (filter provinsi & urut H+1/H+2), `37` wilayah `Tidak Sehat` & `82` `Sedang` pada target `2026-10-23`.
+  - `GET /api/ews/{kode_kabkota}` → detail wilayah + riwayat 30 hari aktual vs prediksi H+1/H+2.
+  - `GET /api/geojson` → GeoJSON 119 kab/kota Pulau Jawa (`@lru_cache`).
+
+### 6. Pipeline Harian & Telegram Bot Berbasis GPS (Slice 2)
+- **Update konsep:** `PRD.md` dan `db/schema.sql` ditambah tabel `dim_telegram_subscriber` (diterapkan juga ke `airguard_db` yang sedang berjalan).
+- **File baru:**
+  - `backend/pipeline.py` — crawler inkremental Open-Meteo (polutan + cuaca per jam → agregasi harian + `UPSERT`), hitung 24 fitur + inferensi 4 model (H+1 & H+2), backfill `pm25_aktual` & `selisih_error`.
+  - `backend/telegram_bot.py` — Long Polling (`getUpdates`) di localhost tanpa webhook; user `/start` → kirim lokasi GPS → cocokkan kab/kota terdekat via *Haversine* → simpan `dim_telegram_subscriber`; kirim laporan harian personal + alert `> 55,4 µg/m³` + ringkasan Jawa ke admin jika diset.
+  - `backend/routers/pipeline.py` — `POST /api/pipeline/run` (trigger manual) & `GET /api/telegram/logs` (audit `fact_notifikasi_telegram`).
+  - `backend/main.py` — pasang `lifespan` untuk scheduler harian jam `06:00 WIB` + polling bot Telegram.
+- **Verifikasi:** Uji *Haversine* (`Kota Surabaya, 0.6 km`), format laporan personal, `POST /api/pipeline/run?skip_scrape=true` (`238` prediksi tersimpan), dan `GET /api/telegram/logs` (`jumlah_wilayah_alert = 38`). Live API di `http://localhost:8000/docs` sudah aktif memuat 7 endpoint.
+
+**Status saat ini:** Backend inti + Pipeline + Bot Telegram GPS siap (tinggal isi `TELEGRAM_BOT_TOKEN` di `.env` saat uji bot nyata). Siap lanjut **Slice 3** (endpoint `/api/proyeksi` & `/api/analitik`), **Slice 4** (Chatbot RAG), atau **Slice 1d** (Frontend React).

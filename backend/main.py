@@ -1,0 +1,76 @@
+import os
+import threading
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.db import get_conn
+from backend.pipeline import run_daily_pipeline
+from backend.routers.ews import router as ews_router
+from backend.routers.pipeline import router as pipeline_router
+from backend.schemas import HealthOut
+from backend.telegram_bot import broadcast_daily_notifications, start_telegram_polling
+
+WIB = ZoneInfo("Asia/Jakarta")
+
+
+def _daily_scheduler_loop(stop_event: threading.Event):
+    last_run_date = None
+    while not stop_event.is_set():
+        now = datetime.now(WIB)
+        if now.hour == 6 and now.minute < 10 and last_run_date != now.date():
+            try:
+                run_daily_pipeline()
+                broadcast_daily_notifications()
+            except Exception as exc:
+                print(f"[scheduler] pipeline error: {exc}")
+            last_run_date = now.date()
+        stop_event.wait(30)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    stop_event = threading.Event()
+    sched = threading.Thread(target=_daily_scheduler_loop, args=(stop_event,), daemon=True)
+    sched.start()
+    tg_stop = start_telegram_polling()
+    try:
+        yield
+    finally:
+        stop_event.set()
+        if tg_stop:
+            tg_stop.set()
+
+
+app = FastAPI(
+    title="AirGuard SDGs API",
+    version="2.0.0",
+    description="API Peringatan Dini PM2.5 Pulau Jawa (119 Kab/Kota, H+1 & H+2).",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(ews_router)
+app.include_router(pipeline_router)
+
+
+@app.get("/api/health", response_model=HealthOut, tags=["health"])
+def health():
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            cur.fetchone()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}") from exc
+    return HealthOut(status="ok", database="connected")

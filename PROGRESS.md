@@ -1,0 +1,50 @@
+# Progress Log — AirGuard SDGs v2
+
+**Branch:** `exp/react-fastapi-postgres`  
+**Acuan:** `PRD.md`
+
+---
+
+## Checklist Fase
+
+- [x] **Persiapan & Pembersihan Repo** (`941f54b`)
+- [x] **Modeling 4/4 Lengkap (H+1 & H+2)** (`5646213`)
+- [x] **Infrastruktur DB & Container (Schema + Docker)**
+- [ ] **Slice 1b:** Seed CSV historis ke PostgreSQL (`db/seed.py`) + verifikasi Docker DB
+- [ ] **Slice 1c:** Backend FastAPI inti (`/api/overview`, `/api/ews`, `/api/geojson`)
+- [ ] **Slice 1d:** Frontend React + Vite (Beranda & EWS H+1/H+2 + Peta GeoJSON)
+- [ ] **Slice 2:** Pipeline harian 06:00 WIB (Open-Meteo polutan+cuaca, inferensi 4 model, Telegram Bot)
+- [ ] **Slice 3:** Halaman Proyeksi Musiman & Analitik/Evaluasi
+- [ ] **Slice 4:** Hybrid Chatbot (SQL Tool + `pgvector` RAG)
+
+---
+
+## Log Pekerjaan
+
+### 1. Pembersihan Repo & PRD (`941f54b`)
+- Menghapus folder kosong, cache, skrip legacy 10-kota, dan dashboard Streamlit v1/v2 dari branch eksperimen (`main` tetap utuh di `fdbba49`).
+- Memindahkan `batas_kabkota_jawa.geojson` dan `batas_provinsi_jawa.geojson` ke `data/referensi/`.
+- Menyusun `PRD.md` sebagai spesifikasi platform real-time 119 kab/kota Pulau Jawa.
+
+### 2. Pelatihan 4 Model ML (`5646213`)
+Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalender + atribut statis wilayah (tanpa file `.joblib` preprocessor tambahan karena LightGBM berbasis *tree* dan fitur dihitung deterministik di Python).
+
+| Model | File | Metrik Test 2026 | Catatan |
+|---|---|---|---|
+| Klasifikasi H+1 | `models/airguard_model.joblib` | Acc `0.8210`, Macro F1 `0.7613` | Sudah ada dari `KLASIFIKASI.ipynb` |
+| Regresi H+1 | `models/airguard_reg_h1.joblib` | MAE `8.7163`, RMSE `11.7678`, R² `0.7434` (mapping Acc `0.8364`, Macro F1 `0.7655`) | Skrip: `src/models/train_reg_h1.py` |
+| Regresi H+2 | `models/airguard_reg_h2.joblib` | MAE `10.8937`, RMSE `14.5965`, R² `0.6050` (mapping Acc `0.7942`, Macro F1 `0.6730`) | Skrip: `src/models/train_reg_h2.py` |
+| Klasifikasi H+2 | `models/airguard_cls_h2.joblib` | Acc `0.7698`, BalAcc `0.7161`, Macro F1 `0.6945`, Recall Tidak Sehat `0.6988` | Skrip: `src/models/train_cls_h2.py` |
+
+*(Artefak klastering opsional: `src/models/kmeans_clustering.joblib`, `src/models/scaler_clustering.joblib`.)*
+
+### 3. Infrastruktur DB & Container (Belum Dijalankan)
+- **`db/schema.sql`:** Skema Star Schema PostgreSQL + ekstensi `pgvector`.
+  - Dimensi: `dim_wilayah` (119 kab/kota + zona klaster), `dim_waktu` (kalender + musim), `dim_kategori_bmkg` (5 ambang BMKG/ISPU + flag `is_alert` mulai `> 55.4 µg/m³` terisi otomatis), `dim_model` (metadata 4 model).
+  - Fakta: `fact_observasi_harian` (unik per `(wilayah_id, waktu_id)` untuk `UPSERT`), `fact_prediksi_pm25` (menyimpan angka & kategori regresi + label & probabilitas klasifikasi untuk H+1/H+2), `fact_notifikasi_telegram` (audit kirim bot).
+  - RAG & Indeks: `rag_documents` (`VECTOR(768)` + indeks HNSW cosine) serta indeks komposit pada kolom query utama.
+- **`Dockerfile`:** Image `python:3.12-slim` + `libgomp1` untuk runtime LightGBM + FastAPI di port `8000`.
+- **`docker-compose.yml`:** Service `db` (`pgvector/pgvector:pg16`, port `5432`, auto-init `db/schema.sql`, volume `pgdata`) dan service `backend` (terhubung ke `db`, baca `.env`, timezone `Asia/Jakarta`). Validasi `docker compose config` lulus.
+- **`.gitignore`:** Ditambah `.env`.
+
+**Status saat ini:** Menunggu Docker Desktop aktif untuk menjalankan `docker compose up -d db`, lalu lanjut `db/seed.py`.

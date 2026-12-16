@@ -9,8 +9,8 @@
 
 - [x] **Persiapan & Pembersihan Repo** (`941f54b`)
 - [x] **Modeling 4/4 Lengkap (H+1 & H+2)** (`5646213`)
-- [x] **Infrastruktur DB & Container (Schema + Docker)**
-- [ ] **Slice 1b:** Seed CSV historis ke PostgreSQL (`db/seed.py`) + verifikasi Docker DB
+- [x] **Infrastruktur DB & Container (Schema + Docker)** (`b214774`)
+- [x] **Slice 1b:** Seed CSV historis ke PostgreSQL (`db/seed.py`) + verifikasi Docker DB
 - [ ] **Slice 1c:** Backend FastAPI inti (`/api/overview`, `/api/ews`, `/api/geojson`)
 - [ ] **Slice 1d:** Frontend React + Vite (Beranda & EWS H+1/H+2 + Peta GeoJSON)
 - [ ] **Slice 2:** Pipeline harian 06:00 WIB (Open-Meteo polutan+cuaca, inferensi 4 model, Telegram Bot)
@@ -38,7 +38,7 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 
 *(Artefak klastering opsional: `src/models/kmeans_clustering.joblib`, `src/models/scaler_clustering.joblib`.)*
 
-### 3. Infrastruktur DB & Container (Belum Dijalankan)
+### 3. Infrastruktur DB & Container (`b214774`)
 - **`db/schema.sql`:** Skema Star Schema PostgreSQL + ekstensi `pgvector`.
   - Dimensi: `dim_wilayah` (119 kab/kota + zona klaster), `dim_waktu` (kalender + musim), `dim_kategori_bmkg` (5 ambang BMKG/ISPU + flag `is_alert` mulai `> 55.4 µg/m³` terisi otomatis), `dim_model` (metadata 4 model).
   - Fakta: `fact_observasi_harian` (unik per `(wilayah_id, waktu_id)` untuk `UPSERT`), `fact_prediksi_pm25` (menyimpan angka & kategori regresi + label & probabilitas klasifikasi untuk H+1/H+2), `fact_notifikasi_telegram` (audit kirim bot).
@@ -47,4 +47,16 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`docker-compose.yml`:** Service `db` (`pgvector/pgvector:pg16`, port `5432`, auto-init `db/schema.sql`, volume `pgdata`) dan service `backend` (terhubung ke `db`, baca `.env`, timezone `Asia/Jakarta`). Validasi `docker compose config` lulus.
 - **`.gitignore`:** Ditambah `.env`.
 
-**Status saat ini:** Menunggu Docker Desktop aktif untuk menjalankan `docker compose up -d db`, lalu lanjut `db/seed.py`.
+### 4. Seed Database & Aktivasi Docker (`airguard_db`)
+- **File baru:** `.env.example` dan `db/seed.py` (bulk-load via `COPY` + staging temp table + `ON CONFLICT DO NOTHING`).
+- **Docker:** Menjalankan Docker Desktop, menghentikan 20 container lama yang memakai port `5432`/`8000`, lalu menyalakan `airguard_db` (`pgvector/pgvector:pg16`, status `healthy` di port `5432`).
+- **Hasil seed terverifikasi:**
+  - `dim_wilayah`: `119` baris (gabungan `kabkota_pulau_jawa.csv` + `clustering_wilayah.csv`)
+  - `dim_waktu`: `1.976` baris (`2022-08-04` s/d `2027-12-31`)
+  - `dim_kategori_bmkg`: `5` baris
+  - `dim_model`: `4` baris (Regresi H+1/H+2 & Klasifikasi H+1/H+2)
+  - `fact_observasi_harian`: `183.379` baris (`2022-08-04` s/d `2026-10-22`)
+  - `fact_prediksi_pm25`: `70.210` baris (`2026-01-01` s/d target `2026-10-23` & `2026-10-24`)
+- **Verifikasi query:** Join Star Schema `input_date = 2026-10-22` (H+1 -> `2026-10-23`) mengembalikan 6 teratas sekitar `85,41 - 85,71 µg/m³` (`Tidak Sehat`).
+
+**Status saat ini:** `airguard_db` aktif dan terisi. Siap masuk **Slice 1c** (Backend FastAPI inti: `/api/overview`, `/api/ews`, `/api/geojson`).

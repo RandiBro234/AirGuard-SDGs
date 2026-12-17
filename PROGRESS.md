@@ -143,4 +143,10 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Seksi lain:** dark-band jadi panel `#0d2b2d` radius 22 px dengan stats card transparan; kartu fitur/SDG/langkah jadi kartu putih terpisah (gap 16 px, radius 18 px, shadow tipis, ikon soft teal); CTA Telegram & mock chat diselaraskan; footer putih hairline.
 - **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; screenshot CDP desktop 1440×900 dan mobile 390×844 bersih tanpa overflow horizontal (`scrollWidth 390`).
 
+### 15. Navigasi Landing Per-Seksi + Hapus Statement (18 Des)
+- **Navbar:** urutan link jadi `Ringkasan · Fitur · Dampak · Cara Kerja · Notifikasi`; tiap klik smooth-scroll ke seksi terkait (sticky topbar putih) dengan `scroll-margin-top`, dan tiap seksi (`fitur`, `sdg`, `cara-kerja`, `telegram`) dibuat `min-height: calc(100svh - 68px)` agar saat diklik hanya seksi itu yang memenuhi layar; ringkasan hero juga mengisi viewport sehingga pita gelap di bawahnya tidak mengintip.
+- **Mobile:** navbar dua baris (brand + tombol di atas, link tab horizontal-scroll di bawah) sehingga semua seksi tetap bisa diakses; `scroll-margin-top: 104px`.
+- **Dihapus:** seksi statement `PANTAU ✳ PERINGATKAN ✳ LINDUNGI` beserta garis koordinatnya.
+- **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; cek CDP desktop 1440×900 tiap klik nav menempatkan seksi tepat di bawah navbar (top 68, bottom 900 tanpa seksi lain terlihat) dan mobile 390×844 tanpa overflow horizontal.
+
 **Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Dashboard peta satelit + landing selesai. Siap lanjut kontrak data hotspot 2 level atau **Slice 4** (Hybrid Chatbot RAG).

@@ -56,6 +56,15 @@ const FEATURES = [
 export function Landing() {
   const { overview, ews, isLive } = useLandingData();
   const [mapMode, setMapMode] = useState<'now' | 'h1' | 'h2'>('h1');
+  const [activeNav, setActiveNav] = useState<string>('beranda');
+
+  const scrollToSection = (id: string) => {
+    setActiveNav(id);
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const mapItems = useMemo(() => ews?.items ?? overview.top_h1, [ews, overview.top_h1]);
   const top = overview.top_h1[0];
@@ -74,22 +83,46 @@ export function Landing() {
 
   return (
     <div className="page landing-page">
-      <section className="hero-shell" id="beranda">
-        <nav className="nav-pill" aria-label="Navigasi utama">
-          <a className="brand" href="#beranda" aria-label="AirGuard SDGs — kembali ke atas">
-            <Spark className="brand__spark" />
-            <span>AirGuard SDGs</span>
-          </a>
-          <div className="nav-pill__links">
-            <a href="#beranda">Ringkasan</a>
-            <a href="#cara-kerja">Cara kerja</a>
-            <a href="#fitur">Fitur</a>
-          </div>
-          <a className="btn btn--solid btn--sm" href="/dashboard">
-            Buka Dashboard
-          </a>
-        </nav>
+      <nav className="nav-pill" aria-label="Navigasi utama">
+        <a
+          className="brand"
+          href="#beranda"
+          aria-label="AirGuard SDGs — kembali ke atas"
+          onClick={(e) => {
+            e.preventDefault();
+            scrollToSection('beranda');
+          }}
+        >
+          <Spark className="brand__spark" />
+          <span>AirGuard SDGs</span>
+        </a>
+        <div className="nav-pill__links">
+          {[
+            { id: 'beranda', label: 'Ringkasan' },
+            { id: 'fitur', label: 'Fitur' },
+            { id: 'sdg', label: 'Dampak' },
+            { id: 'cara-kerja', label: 'Cara Kerja' },
+            { id: 'telegram', label: 'Notifikasi' },
+          ].map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              className={activeNav === item.id ? 'is-active' : ''}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection(item.id);
+              }}
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
+        <a className="btn btn--solid btn--sm" href="/dashboard">
+          Buka Dashboard
+        </a>
+      </nav>
 
+      <section className="hero-shell" id="beranda">
         <div className="hero-grid">
           <div className="hero-copy">
             <p className="hero-eyebrow">
@@ -108,7 +141,14 @@ export function Landing() {
                 Buka peta wilayah
                 <IconArrowRight />
               </a>
-              <a className="btn btn--ghost btn--lg" href="#cara-kerja">
+              <a
+                className="btn btn--ghost btn--lg"
+                href="#cara-kerja"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('cara-kerja');
+                }}
+              >
                 Lihat cara kerja
               </a>
             </div>
@@ -347,20 +387,6 @@ export function Landing() {
               <span className="mono steps-tag">GPS · 55,4 µg/m³</span>
             </li>
           </ol>
-        </div>
-      </section>
-
-      <section className="statement-section" aria-label="Pantau, peringatkan, lindungi">
-        <div className="container">
-          <div className="statement-rule" />
-          <p className="statement-text">
-            PANTAU <Spark className="statement-spark" /> PERINGATKAN{' '}
-            <Spark className="statement-spark" /> LINDUNGI
-          </p>
-          <div className="statement-rule statement-rule--bottom" />
-          <p className="statement-coord mono">
-            05.7°S — 08.9°S · 105.0°E — 114.8°E · PULAU JAWA
-          </p>
         </div>
       </section>
 

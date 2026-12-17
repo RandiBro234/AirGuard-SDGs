@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import {
   formatAngka,
   formatTanggal,
+  formatTanggalPendek,
   useLandingData,
   type EwsItem,
 } from '../hooks/useLandingData';
 import { JavaMap } from '../components/JavaMap';
 import { TrendChart } from '../components/TrendChart';
-import { Spark, IconArrowUpRight, IconPin, IconWind } from '../components/Marks';
+import { Spark, IconArrowUpRight, IconPin } from '../components/Marks';
 import { kategoriWarna } from './Landing';
 
 type Tab = 'peta' | 'tren' | 'peringkat' | 'wilayah';
@@ -24,6 +25,12 @@ const MODES: { id: Mode; label: string; tag: string }[] = [
   { id: 'now', label: 'Aktual', tag: 'AKTUAL (d0)' },
   { id: 'h1', label: 'Besok', tag: 'BESOK (d1)' },
   { id: 'h2', label: 'Lusa', tag: 'LUSA (d2)' },
+];
+
+const LAYERS: { id: 'sat' | 'risk' | 'label'; label: string }[] = [
+  { id: 'sat', label: 'Citra satelit' },
+  { id: 'risk', label: 'Risiko' },
+  { id: 'label', label: 'Label' },
 ];
 
 function nilaiMode(it: EwsItem, mode: Mode): number | null {
@@ -43,6 +50,7 @@ export function Dashboard() {
   const [tab, setTab] = useState<Tab>('peta');
   const [mapMode, setMapMode] = useState<Mode>('h1');
   const [selected, setSelected] = useState<EwsItem | null>(null);
+  const [layers, setLayers] = useState({ sat: true, risk: true, label: true });
 
   const mapItems = useMemo(() => ews?.items ?? overview.top_h1, [ews, overview.top_h1]);
   const chartPoints = useMemo(() => tren.titik.slice(-24), [tren.titik]);
@@ -87,8 +95,7 @@ export function Dashboard() {
     () =>
       [...(ews?.items ?? overview.top_h1)]
         .filter((it) => nilaiMode(it, mapMode) != null)
-        .sort((a, b) => (nilaiMode(b, mapMode) ?? 0) - (nilaiMode(a, mapMode) ?? 0))
-        .slice(0, 20),
+        .sort((a, b) => (nilaiMode(b, mapMode) ?? 0) - (nilaiMode(a, mapMode) ?? 0)),
     [ews, overview.top_h1, mapMode],
   );
 
@@ -96,11 +103,13 @@ export function Dashboard() {
   const h1Date = formatTanggal(overview.tanggal_h1);
   const h2Date = formatTanggal(overview.tanggal_h2);
 
-  const modeDate: Record<Mode, string> = {
-    now: reportDate,
-    h1: h1Date,
-    h2: h2Date,
+  const modeDate: Record<Mode, string> = { now: reportDate, h1: h1Date, h2: h2Date };
+  const modeDateShort: Record<Mode, string> = {
+    now: formatTanggalPendek(overview.tanggal_akhir),
+    h1: overview.tanggal_h1 ? formatTanggalPendek(overview.tanggal_h1) : '-',
+    h2: overview.tanggal_h2 ? formatTanggalPendek(overview.tanggal_h2) : '-',
   };
+  const modeLabel: Record<Mode, string> = { now: 'Hari ini', h1: 'Besok', h2: 'Lusa' };
 
   return (
     <div className="page dashboard-page">
@@ -125,50 +134,29 @@ export function Dashboard() {
             ))}
           </nav>
           <div className="dash-top__side">
-            <span className={`live-pill live-pill--ink ${isLive ? 'live-pill--on' : ''}`}>
-              <span className="dot" />
-              {isLive ? 'Data live' : 'Pratinjau'}
+            <span className={`dash-status ${isLive ? 'dash-status--live' : ''}`}>
+              <i />
+              {isLive ? 'DATA LIVE' : 'PRATINJAU'} · {reportDate.toUpperCase()}
             </span>
-            <a className="btn btn--sm btn--solid dash-top__cta" href="https://t.me/airguard_jawa_ews_bot" target="_blank" rel="noreferrer">
+            <a
+              className="dash-top__link"
+              href="https://t.me/airguard_jawa_ews_bot"
+              target="_blank"
+              rel="noreferrer"
+            >
               Telegram
             </a>
           </div>
         </div>
       </header>
 
-      <main className="dash-main dash-main--wide">
+      <main className={tab === 'peta' ? 'dash-main dash-main--map' : 'dash-main dash-main--wide'}>
         {tab === 'peta' && (
-          <section className="map-view" aria-label="Peta risiko wilayah Pulau Jawa">
-            <header className="map-view__head">
-              <div>
-                <p className="mono dash-card__tag">
-                  PETA RISIKO WILAYAH · PULAU JAWA · 6 PROVINSI · 119 KABUPATEN/KOTA
-                </p>
-                <h1>Pulau Jawa</h1>
-                <p className="map-view__meta mono">
-                  {mapMode === 'now' ? 'AKTUAL' : 'PREDIKSI'} {modeDate[mapMode].toUpperCase()} · PEMBARUAN 06:00 WIB
-                </p>
-              </div>
-              <div className="map-tabs" role="tablist" aria-label="Pilih horizon peta">
-                {MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={mapMode === m.id}
-                    className={`map-tab ${mapMode === m.id ? 'map-tab--on' : ''}`}
-                    onClick={() => {
-                      setMapMode(m.id);
-                      setSelected(null);
-                    }}
-                  >
-                    {m.tag}
-                  </button>
-                ))}
-              </div>
-            </header>
-
-            <div className="map-view__canvas">
+          <section
+            className={`sat-map ${layers.sat ? '' : 'sat-map--paper'}`}
+            aria-label="Peta risiko wilayah Pulau Jawa"
+          >
+            <div className="sat-map__stage">
               <JavaMap
                 items={mapItems}
                 variant="detail"
@@ -179,47 +167,105 @@ export function Dashboard() {
                     prev?.kode_kabkota === it.kode_kabkota ? null : it,
                   )
                 }
+                onClear={() => setSelected(null)}
+                basemap={layers.sat ? 'satellite' : 'paper'}
+                showRisk={layers.risk}
+                showLabels={layers.label}
+                interactive
               />
-              {selected && (
-                <aside className="map-detail" aria-label="Detail wilayah terpilih">
-                  <button
-                    type="button"
-                    className="map-detail__close"
-                    aria-label="Tutup detail wilayah"
-                    onClick={() => setSelected(null)}
-                  >
-                    ×
-                  </button>
-                  <span className="mono map-detail__label">WILAYAH TERPILIH</span>
-                  <strong>{selected.nama_kabkota}</strong>
-                  <small>{selected.provinsi}</small>
-                  <div className="map-detail__rows">
-                    {MODES.map((m) => {
-                      const kat = kategoriMode(selected, m.id);
-                      return (
-                        <div key={m.id} className={m.id === mapMode ? 'is-active' : ''}>
-                          <span>{m.label}</span>
-                          <b className="mono">{formatAngka(nilaiMode(selected, m.id))}</b>
-                          <em style={{ background: kategoriWarna(kat) }}>{kat ?? '-'}</em>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {(mapMode === 'h1'
-                    ? selected.rekomendasi_h1
-                    : mapMode === 'h2'
-                      ? selected.rekomendasi_h2
-                      : null) && (
-                    <p className="map-detail__note">
-                      {mapMode === 'h1' ? selected.rekomendasi_h1 : selected.rekomendasi_h2}
-                    </p>
-                  )}
-                </aside>
-              )}
             </div>
 
-            <footer className="map-view__foot">
-              <div className="map-legend">
+            <div className="sat-control sat-control--horizon" role="tablist" aria-label="Pilih horizon peta">
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={mapMode === m.id}
+                  className={`sat-horizon ${mapMode === m.id ? 'sat-horizon--on' : ''}`}
+                  onClick={() => {
+                    setMapMode(m.id);
+                    setSelected(null);
+                  }}
+                >
+                  <span>{m.label.toUpperCase()}</span>
+                  <small className="mono">{modeDateShort[m.id].toUpperCase()}</small>
+                </button>
+              ))}
+            </div>
+
+            <div className="sat-control sat-control--layers" aria-label="Layer peta">
+              {LAYERS.map((l) => (
+                <label key={l.id} className="sat-toggle">
+                  <input
+                    type="checkbox"
+                    checked={layers[l.id]}
+                    onChange={(e) => setLayers((prev) => ({ ...prev, [l.id]: e.target.checked }))}
+                  />
+                  <span className="sat-toggle__box" aria-hidden="true">
+                    ✓
+                  </span>
+                  {l.label}
+                </label>
+              ))}
+            </div>
+
+            {selected && (
+              <aside className="map-detail map-detail--float" aria-label="Detail wilayah terpilih">
+                <button
+                  type="button"
+                  className="map-detail__close"
+                  aria-label="Tutup detail wilayah"
+                  onClick={() => setSelected(null)}
+                >
+                  ×
+                </button>
+                <span className="mono map-detail__label">WILAYAH TERPILIH</span>
+                <strong>{selected.nama_kabkota}</strong>
+                <small>{selected.provinsi}</small>
+                <div className="map-detail__rows">
+                  {MODES.map((m) => {
+                    const kat = kategoriMode(selected, m.id);
+                    return (
+                      <div key={m.id} className={m.id === mapMode ? 'is-active' : ''}>
+                        <span>{m.label}</span>
+                        <b className="mono">{formatAngka(nilaiMode(selected, m.id))}</b>
+                        <em style={{ background: kategoriWarna(kat) }}>{kat ?? '-'}</em>
+                      </div>
+                    );
+                  })}
+                </div>
+                {(mapMode === 'h1'
+                  ? selected.rekomendasi_h1
+                  : mapMode === 'h2'
+                    ? selected.rekomendasi_h2
+                    : null) && (
+                  <p className="map-detail__note">
+                    {mapMode === 'h1' ? selected.rekomendasi_h1 : selected.rekomendasi_h2}
+                  </p>
+                )}
+              </aside>
+            )}
+
+            <aside className="sat-legend">
+              <header className="sat-legend__head">
+                <div>
+                  <span className="mono sat-legend__tag">TOP 5 WILAYAH · {modeLabel[mapMode].toUpperCase()}</span>
+                  <strong>Pulau Jawa</strong>
+                </div>
+                <span className="mono sat-legend__scope">6 PROVINSI · 119 KAB/KOTA</span>
+              </header>
+              <ol className="sat-top5">
+                {ranking.slice(0, 5).map((it, i) => (
+                  <li key={it.kode_kabkota}>
+                    <span className="mono sat-top5__no">{i + 1}</span>
+                    <span className="sat-top5__name">{it.nama_kabkota}</span>
+                    <i style={{ background: kategoriWarna(kategoriMode(it, mapMode)) }} />
+                    <b className="mono">{formatAngka(nilaiMode(it, mapMode), 0)}</b>
+                  </li>
+                ))}
+              </ol>
+              <div className="sat-legend__cats">
                 {kategoriList.map((k) => (
                   <span key={k.nama_kategori}>
                     <i style={{ background: kategoriWarna(k.nama_kategori) }} />
@@ -227,25 +273,22 @@ export function Dashboard() {
                     <b className="mono">{distribusi[k.nama_kategori] ?? 0}</b>
                   </span>
                 ))}
-                <span className="map-legend__hint mono">KLIK KAB/KOTA UNTUK DETAIL</span>
               </div>
-              <div className="disclaimer-compact">
-                <IconWind />
-                <span>
-                  Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
-                </span>
-              </div>
-            </footer>
+              <p className="sat-legend__note">Angka lingkaran = rata-rata PM2.5 provinsi (µg/m³).</p>
+              <p className="sat-legend__disc">
+                Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
+              </p>
+            </aside>
           </section>
         )}
 
         {tab === 'tren' && (
           <section className="dash-panel" aria-label="Tren kualitas udara">
-            <header className="map-view__head">
+            <header className="panel-head">
               <div>
                 <p className="mono dash-card__tag">TREN PM2.5 · {tren.nama_wilayah.toUpperCase()} · 30 HARI</p>
                 <h1>Aktual vs prediksi</h1>
-                <p className="map-view__meta mono">
+                <p className="panel-head__meta mono">
                   DATA PER {reportDate.toUpperCase()} · H+1 {h1Date.toUpperCase()} · H+2 {h2Date.toUpperCase()} · 06:00 WIB
                 </p>
               </div>
@@ -293,7 +336,7 @@ export function Dashboard() {
         {tab === 'peringkat' && (
           <section className="dash-panel" aria-label="Peringkat wilayah">
             <article className="dash-card">
-              <header className="map-view__head">
+              <header className="panel-head">
                 <div>
                   <p className="mono dash-card__tag">
                     PERINGKAT WILAYAH · {modeDate[mapMode].toUpperCase()}
@@ -316,7 +359,7 @@ export function Dashboard() {
                 </div>
               </header>
               <ol className="rank-list">
-                {ranking.map((it, idx) => {
+                {ranking.slice(0, 20).map((it, idx) => {
                   const kat = kategoriMode(it, mapMode);
                   return (
                     <li key={it.kode_kabkota} className="rank-row">
@@ -352,10 +395,10 @@ export function Dashboard() {
         {tab === 'wilayah' && (
           <section className="dash-panel" aria-label="Semua wilayah Pulau Jawa">
             <article className="dash-card dash-table-card">
-              <header className="dash-card__head">
+              <header className="panel-head">
                 <div>
                   <p className="mono dash-card__tag">TABEL EWS · PULAU JAWA · 6 PROVINSI</p>
-                  <h2>Semua wilayah Pulau Jawa</h2>
+                  <h1>Semua wilayah Pulau Jawa</h1>
                 </div>
                 <span className="map-card__date mono">{ews?.items.length ?? overview.total_wilayah} wilayah</span>
               </header>
@@ -449,17 +492,19 @@ export function Dashboard() {
         )}
       </main>
 
-      <footer className="footer footer--compact">
-        <div className="container footer-bottom">
-          <div>
-            <p>Sumber data: Open-Meteo · Kategori: BMKG/ISPU</p>
-            <p className="footer-disclaimer">
-              Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
-            </p>
+      {tab !== 'peta' && (
+        <footer className="footer footer--compact">
+          <div className="container footer-bottom">
+            <div>
+              <p>Sumber data: Open-Meteo · Kategori: BMKG/ISPU</p>
+              <p className="footer-disclaimer">
+                Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
+              </p>
+            </div>
+            <span className="mono">© 2026 AirGuard SDGs</span>
           </div>
-          <span className="mono">© 2026 AirGuard SDGs</span>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }

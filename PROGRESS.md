@@ -126,4 +126,12 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Tab lain:** `Tren` = 3 kartu statistik + grafik aktual vs prediksi; `Peringkat` = top 20 wilayah per horizon; `Semua Wilayah` = tabel EWS 119 baris + CTA Telegram.
 - **Catatan spesifikasi:** kontrak data hotspot (`risk_d0..3`, `hotspots_72h`, `kabupaten_risk`, `TULAT/d3`) dan Level 2 diorama isometrik belum diimplementasikan karena data/endpoint-nya belum ada di backend PM2.5 saat ini.
 
-**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page + dashboard tab-bar dengan peta utama selesai. Siap lanjut kontrak data hotspot 2 level atau **Slice 4** (Hybrid Chatbot RAG).
+### 13. Dashboard Peta Satelit Elegan (referensi hotspot.id)
+- **Basemap satelit:** `frontend/public/jawa-satelit.jpg` (citra Esri World Imagery, bbox 103.6–116.0 BT / -10.8–-3.8 LS) diproyeksikan sesuai sistem koordinat peta; layer `Citra satelit / Risiko / Label` bisa di-toggle.
+- **Layout:** peta memenuhi layar di bawah navbar putih ramping (tab teks bergaris bawah, status `DATA LIVE · tanggal`, tautan Telegram). Switcher horizon pill kiri-atas (`AKTUAL/BESOK/LUSA` + tanggal), legenda mengambang kiri-bawah berisi Top 5 wilayah per horizon + jumlah kategori + disclaimer.
+- **Bubble provinsi:** lingkaran putih berisi rata-rata PM2.5 per provinsi (6 titik) dengan ring warna kategori, mirip bubble hotspot.id.
+- **Interaksi:** drag pan + wheel zoom + tombol `+/−/reset` (klik vs drag < 4 px), klik kab/kota membuka panel detail mengambang.
+- **Tema:** navbar, kartu, tab, tabel, dan panel diganti ke gaya bersih elegan (putih, border tipis, bayangan halus, aksen teal tua) — tidak lagi garis ink tebal/komik. Tab Tren/Peringkat/Semua Wilayah ikut disesuaikan.
+- **Mobile:** peta bisa digeser horizontal, kontrol dan legenda ditumpuk vertikal.
+
+**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Dashboard peta satelit + landing selesai. Siap lanjut kontrak data hotspot 2 level atau **Slice 4** (Hybrid Chatbot RAG).

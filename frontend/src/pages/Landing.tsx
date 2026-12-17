@@ -73,7 +73,7 @@ export function Landing() {
   const h1Date = formatTanggal(overview.tanggal_h1);
 
   return (
-    <div className="page">
+    <div className="page landing-page">
       <section className="hero-shell" id="beranda">
         <nav className="nav-pill" aria-label="Navigasi utama">
           <a className="brand" href="#beranda" aria-label="AirGuard SDGs — kembali ke atas">

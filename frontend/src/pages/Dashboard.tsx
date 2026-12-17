@@ -27,12 +27,6 @@ const MODES: { id: Mode; label: string; tag: string }[] = [
   { id: 'h2', label: 'Lusa', tag: 'LUSA (d2)' },
 ];
 
-const LAYERS: { id: 'sat' | 'risk' | 'label'; label: string }[] = [
-  { id: 'sat', label: 'Citra satelit' },
-  { id: 'risk', label: 'Risiko' },
-  { id: 'label', label: 'Label' },
-];
-
 function nilaiMode(it: EwsItem, mode: Mode): number | null {
   return mode === 'now' ? it.pm25_hari_ini : mode === 'h1' ? it.pm25_h1 : it.pm25_h2;
 }
@@ -50,7 +44,9 @@ export function Dashboard() {
   const [tab, setTab] = useState<Tab>('peta');
   const [mapMode, setMapMode] = useState<Mode>('h1');
   const [selected, setSelected] = useState<EwsItem | null>(null);
-  const [layers, setLayers] = useState({ sat: true, risk: true, label: true });
+  const [showTop5, setShowTop5] = useState(
+    () => typeof window === 'undefined' || !window.matchMedia('(max-width: 760px)').matches,
+  );
 
   const mapItems = useMemo(() => ews?.items ?? overview.top_h1, [ews, overview.top_h1]);
   const chartPoints = useMemo(() => tren.titik.slice(-24), [tren.titik]);
@@ -152,10 +148,7 @@ export function Dashboard() {
 
       <main className={tab === 'peta' ? 'dash-main dash-main--map' : 'dash-main dash-main--wide'}>
         {tab === 'peta' && (
-          <section
-            className={`sat-map ${layers.sat ? '' : 'sat-map--paper'}`}
-            aria-label="Peta risiko wilayah Pulau Jawa"
-          >
+          <section className="sat-map" aria-label="Peta risiko wilayah Pulau Jawa">
             <div className="sat-map__stage">
               <JavaMap
                 items={mapItems}
@@ -168,9 +161,7 @@ export function Dashboard() {
                   )
                 }
                 onClear={() => setSelected(null)}
-                basemap={layers.sat ? 'satellite' : 'paper'}
-                showRisk={layers.risk}
-                showLabels={layers.label}
+                basemap="satellite"
                 interactive
               />
             </div>
@@ -194,21 +185,14 @@ export function Dashboard() {
               ))}
             </div>
 
-            <div className="sat-control sat-control--layers" aria-label="Layer peta">
-              {LAYERS.map((l) => (
-                <label key={l.id} className="sat-toggle">
-                  <input
-                    type="checkbox"
-                    checked={layers[l.id]}
-                    onChange={(e) => setLayers((prev) => ({ ...prev, [l.id]: e.target.checked }))}
-                  />
-                  <span className="sat-toggle__box" aria-hidden="true">
-                    ✓
-                  </span>
-                  {l.label}
-                </label>
-              ))}
-            </div>
+            <button
+              type="button"
+              className={`sat-panel-toggle ${showTop5 ? 'sat-panel-toggle--on' : ''}`}
+              aria-expanded={showTop5}
+              onClick={() => setShowTop5((v) => !v)}
+            >
+              {showTop5 ? 'Sembunyikan Top 5' : 'Tampilkan Top 5'}
+            </button>
 
             {selected && (
               <aside className="map-detail map-detail--float" aria-label="Detail wilayah terpilih">
@@ -247,38 +231,41 @@ export function Dashboard() {
               </aside>
             )}
 
-            <aside className="sat-legend">
-              <header className="sat-legend__head">
-                <div>
-                  <span className="mono sat-legend__tag">TOP 5 WILAYAH · {modeLabel[mapMode].toUpperCase()}</span>
-                  <strong>Pulau Jawa</strong>
+            <p className="sat-map__disc">
+              Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
+            </p>
+
+            {showTop5 && (
+              <aside className="sat-legend">
+                <header className="sat-legend__head">
+                  <div>
+                    <span className="mono sat-legend__tag">TOP 5 WILAYAH · {modeLabel[mapMode].toUpperCase()}</span>
+                    <strong>Pulau Jawa</strong>
+                  </div>
+                  <span className="mono sat-legend__scope">6 PROVINSI · 119 KAB/KOTA</span>
+                </header>
+                <ol className="sat-top5">
+                  {ranking.slice(0, 5).map((it, i) => (
+                    <li key={it.kode_kabkota}>
+                      <span className="mono sat-top5__no">{i + 1}</span>
+                      <span className="sat-top5__name">{it.nama_kabkota}</span>
+                      <i style={{ background: kategoriWarna(kategoriMode(it, mapMode)) }} />
+                      <b className="mono">{formatAngka(nilaiMode(it, mapMode), 0)}</b>
+                    </li>
+                  ))}
+                </ol>
+                <div className="sat-legend__cats">
+                  {kategoriList.map((k) => (
+                    <span key={k.nama_kategori}>
+                      <i style={{ background: kategoriWarna(k.nama_kategori) }} />
+                      {k.nama_kategori}
+                      <b className="mono">{distribusi[k.nama_kategori] ?? 0}</b>
+                    </span>
+                  ))}
                 </div>
-                <span className="mono sat-legend__scope">6 PROVINSI · 119 KAB/KOTA</span>
-              </header>
-              <ol className="sat-top5">
-                {ranking.slice(0, 5).map((it, i) => (
-                  <li key={it.kode_kabkota}>
-                    <span className="mono sat-top5__no">{i + 1}</span>
-                    <span className="sat-top5__name">{it.nama_kabkota}</span>
-                    <i style={{ background: kategoriWarna(kategoriMode(it, mapMode)) }} />
-                    <b className="mono">{formatAngka(nilaiMode(it, mapMode), 0)}</b>
-                  </li>
-                ))}
-              </ol>
-              <div className="sat-legend__cats">
-                {kategoriList.map((k) => (
-                  <span key={k.nama_kategori}>
-                    <i style={{ background: kategoriWarna(k.nama_kategori) }} />
-                    {k.nama_kategori}
-                    <b className="mono">{distribusi[k.nama_kategori] ?? 0}</b>
-                  </span>
-                ))}
-              </div>
-              <p className="sat-legend__note">Angka lingkaran = rata-rata PM2.5 provinsi (µg/m³).</p>
-              <p className="sat-legend__disc">
-                Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
-              </p>
-            </aside>
+                <p className="sat-legend__disc">Data: Open-Meteo · Kategori: BMKG/ISPU.</p>
+              </aside>
+            )}
           </section>
         )}
 

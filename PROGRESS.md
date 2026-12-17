@@ -132,6 +132,7 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Bubble provinsi:** lingkaran putih berisi rata-rata PM2.5 per provinsi (6 titik) dengan ring warna kategori, mirip bubble hotspot.id.
 - **Interaksi:** drag pan + wheel zoom + tombol `+/−/reset` (klik vs drag < 4 px), klik kab/kota membuka panel detail mengambang.
 - **Tema:** navbar, kartu, tab, tabel, dan panel diganti ke gaya bersih elegan (putih, border tipis, bayangan halus, aksen teal tua) — tidak lagi garis ink tebal/komik. Tab Tren/Peringkat/Semua Wilayah ikut disesuaikan.
-- **Mobile:** peta bisa digeser horizontal, kontrol dan legenda ditumpuk vertikal.
+- **Mobile:** peta dapat digeser & di-zoom (drag/pointer), tombol `+/−/⟲` tetap tersedia; Top 5 tersembunyi default dengan tombol `Tampilkan Top 5`.
+- **Revisi (17 Des):** citra satelit jadi basemap default penuh (bbox diperluas 102.0–117.5 BT / -11.2–-3.6 LS agar pulau sekitar ikut terlihat), checkbox layer kanan-atas dihapus, bubble provinsi dihapus, kartu Top 5 diperkecil + bisa disembunyikan/dimunculkan, peta dinamis (drag pan, wheel zoom, zoom berbasis viewBox).
 
 **Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Dashboard peta satelit + landing selesai. Siap lanjut kontrak data hotspot 2 level atau **Slice 4** (Hybrid Chatbot RAG).

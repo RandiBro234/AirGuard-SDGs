@@ -3039,10 +3039,6 @@ a {
   color: #102028;
 }
 
-.sat-map--paper {
-  background: #e7edeb;
-}
-
 .sat-map__stage {
   position: absolute;
   inset: 0;
@@ -3064,11 +3060,7 @@ a {
   height: 100%;
   background: transparent;
   border-radius: 0;
-  overflow: visible;
-}
-
-.sat-map--paper .jawa-map {
-  background: transparent;
+  overflow: hidden;
 }
 
 .sat-map .jawa-map-wrap--interactive .jawa-map {
@@ -3139,74 +3131,18 @@ a {
   color: rgba(255, 255, 255, 0.72);
 }
 
-.sat-control--layers {
-  top: 22px;
-  right: 24px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 11px 18px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(16, 32, 40, 0.08);
-  border-radius: 999px;
-  box-shadow: 0 6px 20px rgba(3, 17, 24, 0.18);
-  font-size: 12px;
-  font-weight: 600;
-  color: #1a2a31;
-}
-
-.sat-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.sat-toggle input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.sat-toggle__box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  background: #ffffff;
-  border: 1.5px solid #9fb0b2;
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 1;
-  color: transparent;
-}
-
-.sat-toggle input:checked + .sat-toggle__box {
-  background: #102028;
-  border-color: #102028;
-  color: #ffffff;
-}
-
-.sat-toggle input:focus-visible + .sat-toggle__box {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
 .sat-legend {
   position: absolute;
   z-index: 6;
   left: 24px;
   bottom: 24px;
-  width: 348px;
+  width: 296px;
   max-width: calc(100% - 48px);
-  padding: 18px 20px 16px;
+  padding: 14px 16px 12px;
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(16, 32, 40, 0.08);
-  border-radius: 18px;
+  border-radius: 16px;
   box-shadow: 0 16px 40px rgba(3, 17, 24, 0.22);
 }
 
@@ -3227,23 +3163,23 @@ a {
 
 .sat-legend__head strong {
   display: block;
-  margin-top: 2px;
-  font-size: 17px;
+  margin-top: 1px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .sat-legend__scope {
   padding-top: 3px;
-  font-size: 8.5px;
-  letter-spacing: 0.06em;
+  font-size: 8px;
+  letter-spacing: 0.05em;
   color: #6c7c80;
   white-space: nowrap;
 }
 
 .sat-top5 {
   list-style: none;
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -3251,16 +3187,16 @@ a {
 
 .sat-top5 li {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 8px auto;
+  grid-template-columns: 14px minmax(0, 1fr) 7px auto;
   align-items: center;
-  gap: 8px;
-  padding: 7px 0;
+  gap: 7px;
+  padding: 4.5px 0;
   border-top: 1px solid #edf1ef;
-  font-size: 12.5px;
+  font-size: 11.5px;
 }
 
 .sat-top5__no {
-  font-size: 10px;
+  font-size: 9.5px;
   color: #7c8b8f;
 }
 
@@ -3273,13 +3209,13 @@ a {
 }
 
 .sat-top5 li i {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .sat-top5 b {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #102028;
 }
@@ -3287,11 +3223,11 @@ a {
 .sat-legend__cats {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 12px;
-  margin-top: 10px;
-  padding-top: 10px;
+  gap: 4px 10px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid #e8eeec;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
   color: #42555c;
 }
@@ -3313,19 +3249,60 @@ a {
   color: #7c8b8f;
 }
 
-.sat-legend__note {
-  margin: 10px 0 0;
-  font-size: 9.5px;
-  color: #738388;
+.sat-legend__disc {
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid #e8eeec;
+  font-size: 9px;
+  line-height: 1.45;
+  color: #6b7b80;
 }
 
-.sat-legend__disc {
-  margin: 8px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid #e8eeec;
+.sat-panel-toggle {
+  position: absolute;
+  z-index: 6;
+  top: 22px;
+  right: 24px;
+  padding: 11px 18px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(16, 32, 40, 0.08);
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(3, 17, 24, 0.18);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a2a31;
+  cursor: pointer;
+}
+
+.sat-panel-toggle:hover {
+  background: #ffffff;
+}
+
+.sat-panel-toggle--on {
+  background: #102028;
+  border-color: #102028;
+  color: #ffffff;
+}
+
+.sat-map__disc {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  background: rgba(8, 22, 30, 0.55);
+  backdrop-filter: blur(6px);
+  border-radius: 999px;
   font-size: 10px;
-  line-height: 1.45;
-  color: #5d6e73;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+  max-width: calc(100% - 48px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dashboard-page .map-detail {
@@ -3387,17 +3364,6 @@ a {
 
 .jawa-map__controls button.is-hidden {
   display: none;
-}
-
-.map-bubble__val {
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 700;
-  fill: #102028;
-}
-
-.map-bubble circle {
-  filter: drop-shadow(0 3px 5px rgba(2, 12, 18, 0.4));
 }
 
 /* Tab lain: kartu bersih tanpa garis tebal */
@@ -3635,31 +3601,9 @@ a {
 
 @media (max-width: 760px) {
   .sat-map {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-height: 0;
-  }
-
-  .sat-map__stage {
-    position: relative;
-    inset: auto;
-    display: block;
-    padding-top: 118px;
-    overflow-x: auto;
-  }
-
-  .sat-map__stage .jawa-map-wrap {
-    flex: 0 0 720px;
-    width: 720px;
-    min-width: 720px;
-    height: auto;
-  }
-
-  .sat-map .jawa-map {
-    height: auto;
-    aspect-ratio: 1000 / 345;
-    overflow: hidden;
+    height: calc(100vh - 104px);
+    height: calc(100svh - 104px);
+    min-height: 560px;
   }
 
   .sat-control--horizon {
@@ -3675,33 +3619,37 @@ a {
     padding: 7px 8px;
   }
 
-  .sat-control--layers {
-    top: 78px;
+  .sat-panel-toggle {
+    top: auto;
+    right: auto;
     left: 12px;
-    right: 12px;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 9px 14px;
-    font-size: 11px;
+    bottom: 12px;
   }
 
   .sat-legend {
-    position: static;
+    left: 12px;
+    right: 12px;
+    bottom: 56px;
     width: auto;
     max-width: none;
-    margin: 12px;
-    padding: 14px 14px 12px;
+    padding: 12px 14px 10px;
+  }
+
+  .sat-map__disc {
+    display: none;
   }
 
   .map-detail--float {
-    top: 122px;
+    top: 72px;
     right: 10px;
     left: 10px;
     width: auto;
   }
 
   .jawa-map__controls {
-    display: none;
+    top: 72px;
+    right: 12px;
+    bottom: auto;
   }
 
   .dashboard-page .dash-card {

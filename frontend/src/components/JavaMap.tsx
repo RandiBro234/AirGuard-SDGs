@@ -23,18 +23,31 @@ const LON_MAX = 114.8;
 const LAT_MIN = -8.9;
 const LAT_MAX = -5.62;
 const PAD = 10;
-const SAT_LON_MIN = 103.6;
-const SAT_LON_MAX = 116.0;
-const SAT_LAT_MIN = -10.8;
-const SAT_LAT_MAX = -3.8;
 const VIEW_W = 1000;
 const PX_LON = (VIEW_W - PAD * 2) / (LON_MAX - LON_MIN);
 const PX_LAT = PX_LON * Math.cos((7.3 * Math.PI) / 180);
 const VIEW_H = Math.round((LAT_MAX - LAT_MIN) * PX_LAT + PAD * 2);
 
+// Bbox citra satelit (termasuk perairan & pulau sekitar Jawa)
+const SAT_LON_MIN = 102.0;
+const SAT_LON_MAX = 117.5;
+const SAT_LAT_MIN = -11.2;
+const SAT_LAT_MAX = -3.6;
+
+type ViewBox = { x: number; y: number; w: number };
+type World = { x: number; y: number; w: number; h: number };
+
 function project(lon: number, lat: number): [number, number] {
   return [PAD + (lon - LON_MIN) * PX_LON, PAD + (LAT_MAX - lat) * PX_LAT];
 }
+
+const SAT_WORLD: World = (() => {
+  const [x0, y0] = project(SAT_LON_MIN, SAT_LAT_MAX);
+  const [x1, y1] = project(SAT_LON_MAX, SAT_LAT_MIN);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+})();
+
+const PAPER_WORLD: World = { x: 0, y: 0, w: VIEW_W, h: VIEW_H };
 
 function ringToPath(ring: number[][]): string {
   let d = '';
@@ -74,16 +87,6 @@ function geometryToPath(geometry: Geometry): string {
   });
   return kept.map((poly) => poly.map(ringToPath).join(' ')).join(' ');
 }
-
-export type MapPoint = {
-  id: string;
-  nama: string;
-  provinsi: string;
-  kategori: string | null;
-  value: number | null;
-  lat: number;
-  lon: number;
-};
 
 type KabPath = { kode: string; nama: string; d: string };
 
@@ -142,27 +145,10 @@ const PROVINCE_LABELS: { text: string; lon: number; lat: number }[] = [
   { text: 'JAWA TIMUR', lon: 112.65, lat: -7.52 },
 ];
 
-const PROVINCE_BUBBLES: { provinsi: string; lon: number; lat: number }[] = [
-  { provinsi: 'Banten', lon: 105.98, lat: -6.56 },
-  { provinsi: 'DKI Jakarta', lon: 106.88, lat: -6.12 },
-  { provinsi: 'Jawa Barat', lon: 107.62, lat: -7.02 },
-  { provinsi: 'Jawa Tengah', lon: 110.02, lat: -7.12 },
-  { provinsi: 'DI Yogyakarta', lon: 110.42, lat: -7.93 },
-  { provinsi: 'Jawa Timur', lon: 112.72, lat: -7.62 },
-];
-
 function normKode(kode: string): string {
   // Kode EWS kadang kehilangan nol di belakang (32.1 = 32.10); samakan sebagai angka
   const n = Number(kode);
   return Number.isNaN(n) ? kode : String(n);
-}
-
-function warnaKategoriNilai(v: number): string {
-  if (v <= 15.5) return CAT_FILL.Baik;
-  if (v <= 55.4) return CAT_FILL.Sedang;
-  if (v <= 150.4) return CAT_FILL['Tidak Sehat'];
-  if (v <= 250.4) return CAT_FILL['Sangat Tidak Sehat'];
-  return CAT_FILL.Berbahaya;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -177,8 +163,6 @@ export function JavaMap({
   onSelect,
   onClear,
   basemap = 'paper',
-  showRisk = true,
-  showLabels = true,
   interactive = false,
 }: {
   items: EwsItem[];
@@ -188,10 +172,11 @@ export function JavaMap({
   onSelect?: (item: EwsItem) => void;
   onClear?: () => void;
   basemap?: 'paper' | 'satellite';
-  showRisk?: boolean;
-  showLabels?: boolean;
   interactive?: boolean;
 }) {
+  const isSat = basemap === 'satellite';
+  const world = isSat ? SAT_WORLD : PAPER_WORLD;
+
   const [kabPaths, setKabPaths] = useState<KabPath[] | null>(kabCache);
   const [failed, setFailed] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -200,14 +185,18 @@ export function JavaMap({
     moved: false,
     x: 0,
     y: 0,
-    vb: { x: 0, y: 0, w: VIEW_W },
+    vb: { x: world.x, y: world.y, w: world.w },
   });
-  const [vb, setVb] = useState<ViewBox>({ x: 0, y: 0, w: VIEW_W });
+  const [vb, setVb] = useState<ViewBox>({ x: world.x, y: world.y, w: world.w });
   const vbRef = useRef(vb);
   vbRef.current = vb;
+  const worldRef = useRef(world);
+  worldRef.current = world;
+  const vbH = (vb.w * world.h) / world.w;
 
-  type ViewBox = { x: number; y: number; w: number };
-  const vbH = (vb.w * VIEW_H) / VIEW_W;
+  useEffect(() => {
+    setVb({ x: world.x, y: world.y, w: world.w });
+  }, [world.x, world.y, world.w]);
 
   useEffect(() => {
     if (kabCache) {
@@ -229,16 +218,31 @@ export function JavaMap({
 
   const zoomAt = useCallback((px: number, py: number, factor: number) => {
     setVb((cur) => {
-      const curH = (cur.w * VIEW_H) / VIEW_W;
-      const nw = clamp(cur.w / factor, VIEW_W / 5, VIEW_W);
-      const nh = (nw * VIEW_H) / VIEW_W;
+      const w = worldRef.current;
+      const nw = clamp(cur.w / factor, w.w / 8, w.w);
+      const nh = (nw * w.h) / w.w;
       const k = nw / cur.w;
-      const nx = clamp(px - (px - cur.x) * k, 0, VIEW_W - nw);
-      const ny = clamp(py - (py - cur.y) * k, 0, VIEW_H - nh);
-      void curH;
+      const nx = clamp(px - (px - cur.x) * k, w.x, w.x + w.w - nw);
+      const ny = clamp(py - (py - cur.y) * k, w.y, w.y + w.h - nh);
       return { x: nx, y: ny, w: nw };
     });
   }, []);
+
+  const clientToSvg = (clientX: number, clientY: number, cur: ViewBox, curH: number) => {
+    const el = svgRef.current;
+    const w = worldRef.current;
+    if (!el) return { x: cur.x, y: cur.y, scale: 1 };
+    const rect = el.getBoundingClientRect();
+    const scale = Math.max(rect.width / cur.w, rect.height / curH);
+    const offX = (rect.width - cur.w * scale) / 2;
+    const offY = (rect.height - curH * scale) / 2;
+    void w;
+    return {
+      x: cur.x + (clientX - rect.left - offX) / scale,
+      y: cur.y + (clientY - rect.top - offY) / scale,
+      scale,
+    };
+  };
 
   useEffect(() => {
     if (!interactive) return;
@@ -247,20 +251,15 @@ export function JavaMap({
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return;
       e.preventDefault();
-      const rect = el.getBoundingClientRect();
       const cur = vbRef.current;
-      const curH = (cur.w * VIEW_H) / VIEW_W;
-      const px = ((e.clientX - rect.left) / rect.width) * cur.w + cur.x;
-      const py = ((e.clientY - rect.top) / rect.height) * curH + cur.y;
-      zoomAt(px, py, e.deltaY < 0 ? 1.25 : 0.8);
+      const w = worldRef.current;
+      const curH = (cur.w * w.h) / w.w;
+      const pt = clientToSvg(e.clientX, e.clientY, cur, curH);
+      zoomAt(pt.x, pt.y, e.deltaY < 0 ? 1.25 : 0.8);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [interactive, zoomAt]);
-
-  useEffect(() => {
-    if (!interactive) setVb({ x: 0, y: 0, w: VIEW_W });
-  }, [interactive]);
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!interactive) return;
@@ -279,9 +278,11 @@ export function JavaMap({
     const el = svgRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const curH = (d.vb.w * VIEW_H) / VIEW_W;
-    const nx = clamp(d.vb.x - (dx / rect.width) * d.vb.w, 0, VIEW_W - d.vb.w);
-    const ny = clamp(d.vb.y - (dy / rect.height) * curH, 0, VIEW_H - curH);
+    const w = worldRef.current;
+    const curH = (d.vb.w * w.h) / w.w;
+    const scale = Math.max(rect.width / d.vb.w, rect.height / curH);
+    const nx = clamp(d.vb.x - dx / scale, w.x, w.x + w.w - d.vb.w);
+    const ny = clamp(d.vb.y - dy / scale, w.y, w.y + w.h - curH);
     setVb({ x: nx, y: ny, w: d.vb.w });
   };
 
@@ -320,21 +321,7 @@ export function JavaMap({
       .slice(0, 3);
   }, [items, valOf]);
 
-  const provAverages = useMemo(() => {
-    const agg = new Map<string, { sum: number; n: number }>();
-    for (const it of items) {
-      const v = valOf(it);
-      if (v == null) continue;
-      const cur = agg.get(it.provinsi) ?? { sum: 0, n: 0 };
-      cur.sum += v;
-      cur.n += 1;
-      agg.set(it.provinsi, cur);
-    }
-    return agg;
-  }, [items, valOf]);
-
-  const isSat = basemap === 'satellite';
-  const isPaperDetail = variant === 'detail' && !isSat && showLabels;
+  const isZoomed = vb.w < world.w - 0.5;
 
   return (
     <div className={`jawa-map-wrap ${interactive ? 'jawa-map-wrap--interactive' : ''}`}>
@@ -342,29 +329,28 @@ export function JavaMap({
         ref={svgRef}
         className={`jawa-map jawa-map--${variant} ${isSat ? 'jawa-map--sat' : ''}`}
         viewBox={`${vb.x} ${vb.y} ${vb.w} ${vbH}`}
+        preserveAspectRatio={isSat ? 'xMidYMid slice' : 'xMidYMid meet'}
         role="img"
         aria-label="Peta choropleth risiko kualitas udara 119 kabupaten/kota di Pulau Jawa"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        onClick={(e) => {
+        onClick={() => {
           if (dragRef.current.moved) return;
-          if (e.target === e.currentTarget && onClear) onClear();
+          if (onClear) onClear();
         }}
       >
         {isSat ? (
           <g className="jawa-map__sat" aria-hidden="true">
-            <rect x={0} y={0} width={VIEW_W} height={VIEW_H} fill="#0c2130" />
             <image
               href="/jawa-satelit.jpg"
-              x={PAD + (SAT_LON_MIN - LON_MIN) * PX_LON}
-              y={PAD + (LAT_MAX - SAT_LAT_MAX) * PX_LAT}
-              width={(SAT_LON_MAX - SAT_LON_MIN) * PX_LON}
-              height={(SAT_LAT_MAX - SAT_LAT_MIN) * PX_LAT}
+              x={SAT_WORLD.x}
+              y={SAT_WORLD.y}
+              width={SAT_WORLD.w}
+              height={SAT_WORLD.h}
               preserveAspectRatio="none"
             />
-            <rect x={0} y={0} width={VIEW_W} height={VIEW_H} fill="#06141c" opacity={0.14} />
           </g>
         ) : (
           <g className="jawa-map__basemap" aria-hidden="true">
@@ -436,13 +422,13 @@ export function JavaMap({
                 <path
                   key={k.kode}
                   d={k.d}
-                  fill={showRisk ? fill : 'transparent'}
-                  fillOpacity={showRisk ? (isSat ? 0.68 : 0.92) : 0}
+                  fill={fill}
+                  fillOpacity={isSat ? 0.68 : 0.92}
                   stroke={
                     isSat
                       ? active
                         ? '#ffffff'
-                        : `rgba(255,255,255,${showRisk ? 0.72 : 0.32})`
+                        : 'rgba(255,255,255,0.72)'
                       : active
                         ? '#0f1c24'
                         : 'rgba(251,250,245,0.62)'
@@ -488,7 +474,7 @@ export function JavaMap({
           ))}
         </g>
 
-        {isPaperDetail && (
+        {variant === 'detail' && !isSat && (
           <g className="jawa-map__prov-labels" aria-hidden="true">
             {PROVINCE_LABELS.map((p) => {
               const [x, y] = project(p.lon, p.lat);
@@ -496,27 +482,6 @@ export function JavaMap({
                 <text key={p.text} x={x} y={y} textAnchor="middle" className="map-prov-label">
                   {p.text}
                 </text>
-              );
-            })}
-          </g>
-        )}
-
-        {isSat && showRisk && showLabels && (
-          <g className="jawa-map__bubbles">
-            {PROVINCE_BUBBLES.map((p) => {
-              const agg = provAverages.get(p.provinsi);
-              if (!agg || agg.n === 0) return null;
-              const avg = agg.sum / agg.n;
-              const [x, y] = project(p.lon, p.lat);
-              const r = 17;
-              return (
-                <g key={p.provinsi} transform={`translate(${x},${y})`} className="map-bubble">
-                  <title>{`${p.provinsi} — rata-rata ${avg.toFixed(1)} µg/m³`}</title>
-                  <circle r={r} fill="#ffffff" stroke={warnaKategoriNilai(avg)} strokeWidth={3} />
-                  <text y={4.5} textAnchor="middle" className="map-bubble__val">
-                    {Math.round(avg)}
-                  </text>
-                </g>
               );
             })}
           </g>
@@ -574,7 +539,7 @@ export function JavaMap({
             aria-label="Perbesar peta"
             onClick={() => {
               const cur = vbRef.current;
-              const curH = (cur.w * VIEW_H) / VIEW_W;
+              const curH = (cur.w * world.h) / world.w;
               zoomAt(cur.x + cur.w / 2, cur.y + curH / 2, 1.4);
             }}
           >
@@ -585,7 +550,7 @@ export function JavaMap({
             aria-label="Perkecil peta"
             onClick={() => {
               const cur = vbRef.current;
-              const curH = (cur.w * VIEW_H) / VIEW_W;
+              const curH = (cur.w * world.h) / world.w;
               zoomAt(cur.x + cur.w / 2, cur.y + curH / 2, 1 / 1.4);
             }}
           >
@@ -594,8 +559,11 @@ export function JavaMap({
           <button
             type="button"
             aria-label="Reset tampilan peta"
-            className={vb.w < VIEW_W - 1 ? '' : 'is-hidden'}
-            onClick={() => setVb({ x: 0, y: 0, w: VIEW_W })}
+            className={isZoomed ? '' : 'is-hidden'}
+            onClick={() => {
+              const w = worldRef.current;
+              setVb({ x: w.x, y: w.y, w: w.w });
+            }}
           >
             ⟲
           </button>

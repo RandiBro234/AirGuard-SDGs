@@ -149,4 +149,15 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Dihapus:** seksi statement `PANTAU ✳ PERINGATKAN ✳ LINDUNGI` beserta garis koordinatnya.
 - **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; cek CDP desktop 1440×900 tiap klik nav menempatkan seksi tepat di bawah navbar (top 68, bottom 900 tanpa seksi lain terlihat) dan mobile 390×844 tanpa overflow horizontal.
 
-**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Dashboard peta satelit + landing selesai. Siap lanjut kontrak data hotspot 2 level atau **Slice 4** (Hybrid Chatbot RAG).
+### 16. Checkpoint + Keputusan Kategori PM2.5 (18 Des)
+- **Status kerja:** branch `exp/react-fastapi-postgres` sinkron dengan `origin`, working tree bersih. Backend Slice 1c–3 + dashboard peta satelit + landing v2 (navbar per-seksi, statement dihapus) selesai.
+- **Kategori BMKG/ISPU:** 5 level (`Baik 0–15,5`, `Sedang 15,6–55,4`, `Tidak Sehat 55,5–150,4`, `Sangat Tidak Sehat 150,5–250,4`, `Berbahaya >250,4` µg/m³).
+- **Model saat ini:** regresi kontinu (dipetakan ke 5 kategori BMKG di backend) + classifier 3 kelas (`Baik (Aman) ≤15`, `Sedang (Waspada) ≤55`, `Tidak Sehat (Bahaya) >55`). Dataset sangat imbalance (`Sangat Tidak Sehat` 12 baris, `Berbahaya` 0).
+- **Keputusan arah (belum diimplementasikan):**
+  - Regresi = sumber utama kategori 5 level BMKG untuk peta/dashboard.
+  - Classifier tetap 3 kelas pembantu, tetapi ambang disamakan ke BMKG (`≤15,5`, `≤55,4`, `>55,4`), label `Tidak Sehat` berarti "≥ Tidak Sehat".
+  - Tampilkan satu kategori utama (dari regresi) per horizon; probabilitas classifier hanya pendukung; dokumentasikan perbedaan cakupan 3 vs 5 kategori.
+  - 5-class classifier baru dipertimbangkan jika data ekstrem cukup.
+- **Blocker:** RAG Slice 4 butuh `LLM_API_KEY`; kontrak data hotspot 2 level belum ada.
+
+**Status saat ini:** Siap lanjut setelah istirahat: (1) opsi selaraskan ambang classifier 3 kelas ke BMKG, atau (2) **Slice 4** Hybrid Chatbot RAG / kontrak data hotspot 2 level.

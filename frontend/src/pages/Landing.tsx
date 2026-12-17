@@ -29,8 +29,8 @@ const FEATURES = [
   },
   {
     no: '02',
-    title: 'Peta Risiko Hotspot',
-    desc: 'Pemantauan sel risiko spasial dan titik panas Pulau Jawa, bukan pulau lain.',
+    title: 'Peta Risiko PM2.5',
+    desc: 'Choropleth risiko kualitas udara 119 kabupaten/kota di Pulau Jawa, bukan pulau lain.',
     icon: <IconLayers />,
     href: '/dashboard',
     cta: 'Lihat peta risiko',
@@ -114,7 +114,6 @@ export function Landing() {
             </div>
             <p className="hero-note">
               Peringatan risiko adalah estimasi model untuk kewaspadaan dini, bukan klaim medis.
-              Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran.
             </p>
           </div>
 
@@ -299,8 +298,8 @@ export function Landing() {
               </div>
               <h3>Aksi iklim yang lebih cepat</h3>
               <p>
-                Pemantauan hotspot dan pola musiman mendukung respons lebih awal terhadap kebakaran
-                lahan dan polusi musiman.
+                Pemantauan risiko PM2.5 dan pola musiman mendukung respons lebih awal terhadap
+                polusi udara musiman.
               </p>
               <div className="sdg-card__meta">
                 <span className="mono">H+1 · H+2</span>
@@ -467,7 +466,7 @@ export function Landing() {
             <div>
               <p>Sumber data: Open-Meteo · Kategori: BMKG/ISPU</p>
               <p className="footer-disclaimer">
-                Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
+                Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.
               </p>
             </div>
             <span className="mono">© 2026 AirGuard SDGs</span>

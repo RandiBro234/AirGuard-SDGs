@@ -232,7 +232,7 @@ export function Dashboard() {
             )}
 
             <p className="sat-map__disc">
-              Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
+              Data PM2.5: Open-Meteo (model). Kategori: BMKG/ISPU. Bukan klaim medis.
             </p>
 
             {showTop5 && (
@@ -485,7 +485,7 @@ export function Dashboard() {
             <div>
               <p>Sumber data: Open-Meteo · Kategori: BMKG/ISPU</p>
               <p className="footer-disclaimer">
-                Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
+                Data PM2.5: Open-Meteo (model). Kategori: BMKG/ISPU. Bukan klaim medis.
               </p>
             </div>
             <span className="mono">© 2026 AirGuard SDGs</span>

@@ -34,7 +34,7 @@ const SAT_LON_MAX = 117.5;
 const SAT_LAT_MIN = -11.2;
 const SAT_LAT_MAX = -3.6;
 
-type ViewBox = { x: number; y: number; w: number };
+type ViewBox = { x: number; y: number; w: number; h: number };
 type World = { x: number; y: number; w: number; h: number };
 
 function project(lon: number, lat: number): [number, number] {
@@ -185,18 +185,53 @@ export function JavaMap({
     moved: false,
     x: 0,
     y: 0,
-    vb: { x: world.x, y: world.y, w: world.w },
+    vb: { x: world.x, y: world.y, w: world.w, h: world.h },
   });
-  const [vb, setVb] = useState<ViewBox>({ x: world.x, y: world.y, w: world.w });
+  const [vb, setVb] = useState<ViewBox>({ x: world.x, y: world.y, w: world.w, h: world.h });
   const vbRef = useRef(vb);
   vbRef.current = vb;
   const worldRef = useRef(world);
   worldRef.current = world;
-  const vbH = (vb.w * world.h) / world.w;
+  const aspectRef = useRef(world.w / world.h);
+  const baseRef = useRef<ViewBox>({ x: world.x, y: world.y, w: world.w, h: world.h });
+  const [aspect, setAspect] = useState(0);
+
+  // Tampilan awal "cover": penuhi kanvas tanpa celah, sisakan ruang geser di dalam citra.
+  useEffect(() => {
+    if (!isSat) return;
+    const el = svgRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) setAspect(rect.width / rect.height);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isSat]);
 
   useEffect(() => {
-    setVb({ x: world.x, y: world.y, w: world.w });
-  }, [world.x, world.y, world.w]);
+    const w = worldRef.current;
+    const a = aspect > 0 ? aspect : w.w / w.h;
+    aspectRef.current = a;
+    const worldAspect = w.w / w.h;
+    let bw: number;
+    let bh: number;
+    if (a >= worldAspect) {
+      bw = w.w;
+      bh = bw / a;
+    } else {
+      bh = w.h;
+      bw = bh * a;
+    }
+    const base: ViewBox = {
+      x: w.x + (w.w - bw) / 2,
+      y: w.y + (w.h - bh) / 2,
+      w: bw,
+      h: bh,
+    };
+    baseRef.current = base;
+    setVb(base);
+  }, [aspect, world.x, world.y, world.w, world.h]);
 
   useEffect(() => {
     if (kabCache) {
@@ -219,27 +254,24 @@ export function JavaMap({
   const zoomAt = useCallback((px: number, py: number, factor: number) => {
     setVb((cur) => {
       const w = worldRef.current;
-      const nw = clamp(cur.w / factor, w.w / 8, w.w);
-      const nh = (nw * w.h) / w.w;
+      const minW = baseRef.current.w / 8;
+      const nw = clamp(cur.w / factor, minW, baseRef.current.w);
+      const nh = nw / aspectRef.current;
       const k = nw / cur.w;
       const nx = clamp(px - (px - cur.x) * k, w.x, w.x + w.w - nw);
       const ny = clamp(py - (py - cur.y) * k, w.y, w.y + w.h - nh);
-      return { x: nx, y: ny, w: nw };
+      return { x: nx, y: ny, w: nw, h: nh };
     });
   }, []);
 
-  const clientToSvg = (clientX: number, clientY: number, cur: ViewBox, curH: number) => {
+  const clientToSvg = (clientX: number, clientY: number, cur: ViewBox) => {
     const el = svgRef.current;
-    const w = worldRef.current;
     if (!el) return { x: cur.x, y: cur.y, scale: 1 };
     const rect = el.getBoundingClientRect();
-    const scale = Math.max(rect.width / cur.w, rect.height / curH);
-    const offX = (rect.width - cur.w * scale) / 2;
-    const offY = (rect.height - curH * scale) / 2;
-    void w;
+    const scale = rect.width / cur.w;
     return {
-      x: cur.x + (clientX - rect.left - offX) / scale,
-      y: cur.y + (clientY - rect.top - offY) / scale,
+      x: cur.x + (clientX - rect.left) / scale,
+      y: cur.y + (clientY - rect.top) / scale,
       scale,
     };
   };
@@ -252,9 +284,7 @@ export function JavaMap({
       if (e.ctrlKey) return;
       e.preventDefault();
       const cur = vbRef.current;
-      const w = worldRef.current;
-      const curH = (cur.w * w.h) / w.w;
-      const pt = clientToSvg(e.clientX, e.clientY, cur, curH);
+      const pt = clientToSvg(e.clientX, e.clientY, cur);
       zoomAt(pt.x, pt.y, e.deltaY < 0 ? 1.25 : 0.8);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -279,11 +309,10 @@ export function JavaMap({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const w = worldRef.current;
-    const curH = (d.vb.w * w.h) / w.w;
-    const scale = Math.max(rect.width / d.vb.w, rect.height / curH);
+    const scale = rect.width / d.vb.w;
     const nx = clamp(d.vb.x - dx / scale, w.x, w.x + w.w - d.vb.w);
-    const ny = clamp(d.vb.y - dy / scale, w.y, w.y + w.h - curH);
-    setVb({ x: nx, y: ny, w: d.vb.w });
+    const ny = clamp(d.vb.y - dy / scale, w.y, w.y + w.h - d.vb.h);
+    setVb({ x: nx, y: ny, w: d.vb.w, h: d.vb.h });
   };
 
   const endDrag = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -321,15 +350,20 @@ export function JavaMap({
       .slice(0, 3);
   }, [items, valOf]);
 
-  const isZoomed = vb.w < world.w - 0.5;
+  const view: ViewBox = isSat ? vb : { x: 0, y: 0, w: VIEW_W, h: VIEW_H };
+  const base = baseRef.current;
+  const isMoved =
+    vb.w < base.w - 0.5 ||
+    Math.abs(vb.x - base.x) > 0.5 ||
+    Math.abs(vb.y - base.y) > 0.5;
 
   return (
     <div className={`jawa-map-wrap ${interactive ? 'jawa-map-wrap--interactive' : ''}`}>
       <svg
         ref={svgRef}
         className={`jawa-map jawa-map--${variant} ${isSat ? 'jawa-map--sat' : ''}`}
-        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vbH}`}
-        preserveAspectRatio={isSat ? 'xMidYMid slice' : 'xMidYMid meet'}
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        preserveAspectRatio={isSat ? 'none' : 'xMidYMid meet'}
         role="img"
         aria-label="Peta choropleth risiko kualitas udara 119 kabupaten/kota di Pulau Jawa"
         onPointerDown={onPointerDown}
@@ -344,7 +378,7 @@ export function JavaMap({
         {isSat ? (
           <g className="jawa-map__sat" aria-hidden="true">
             <image
-              href="/jawa-satelit.jpg"
+              href="/jawa-satelit-102.jpg"
               x={SAT_WORLD.x}
               y={SAT_WORLD.y}
               width={SAT_WORLD.w}
@@ -539,8 +573,7 @@ export function JavaMap({
             aria-label="Perbesar peta"
             onClick={() => {
               const cur = vbRef.current;
-              const curH = (cur.w * world.h) / world.w;
-              zoomAt(cur.x + cur.w / 2, cur.y + curH / 2, 1.4);
+              zoomAt(cur.x + cur.w / 2, cur.y + cur.h / 2, 1.4);
             }}
           >
             +
@@ -550,8 +583,7 @@ export function JavaMap({
             aria-label="Perkecil peta"
             onClick={() => {
               const cur = vbRef.current;
-              const curH = (cur.w * world.h) / world.w;
-              zoomAt(cur.x + cur.w / 2, cur.y + curH / 2, 1 / 1.4);
+              zoomAt(cur.x + cur.w / 2, cur.y + cur.h / 2, 1 / 1.4);
             }}
           >
             −
@@ -559,11 +591,8 @@ export function JavaMap({
           <button
             type="button"
             aria-label="Reset tampilan peta"
-            className={isZoomed ? '' : 'is-hidden'}
-            onClick={() => {
-              const w = worldRef.current;
-              setVb({ x: w.x, y: w.y, w: w.w });
-            }}
+            className={isMoved ? '' : 'is-hidden'}
+            onClick={() => setVb({ ...baseRef.current })}
           >
             ⟲
           </button>

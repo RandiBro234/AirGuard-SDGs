@@ -72,12 +72,12 @@ function geometryToPath(geometry: Geometry): string {
 }
 
 const PROVINCE_FILL: Record<string, string> = {
-  Banten: '#E2ECE7',
-  'DKI Jakarta': '#F1E6D8',
-  'Jawa Barat': '#D9E9E2',
-  'Jawa Tengah': '#E6EFE9',
-  'DI Yogyakarta': '#F1E8D8',
-  'Jawa Timur': '#D6E6E1',
+  Banten: '#BFD9D0',
+  'DKI Jakarta': '#E8CDA8',
+  'Jawa Barat': '#C9DED4',
+  'Jawa Tengah': '#D5E7DC',
+  'DI Yogyakarta': '#E8D3B0',
+  'Jawa Timur': '#C2DBD1',
 };
 
 const PROVINCE_LABEL: Record<string, { short: string; lon: number; lat: number }> = {
@@ -118,10 +118,10 @@ export function JavaMap({
           <path
             key={p.nama}
             d={p.d}
-            fill={PROVINCE_FILL[p.nama] ?? '#E2ECE7'}
-            stroke="#0F5C5C"
-            strokeOpacity={variant === 'hero' ? 0.55 : 0.42}
-            strokeWidth={variant === 'hero' ? 1.15 : 1}
+            fill={PROVINCE_FILL[p.nama] ?? '#BFD9D0'}
+            stroke="#0A4C4C"
+            strokeOpacity={variant === 'hero' ? 0.8 : 0.65}
+            strokeWidth={variant === 'hero' ? 1.6 : 1.4}
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
           />

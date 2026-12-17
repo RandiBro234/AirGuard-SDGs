@@ -102,4 +102,10 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Data:** memanggil `GET /api/overview`, `/api/ews?horizon=1`, `/api/tren?provinsi=Jawa%20Timur&days=30` (fallback data pratinjau jika API mati).
 - **Verifikasi:** `npm run build` lulus; render dicek di viewport `1440×1100` dan tangkapan penuh.
 
-**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page frontend selesai; siap lanjut halaman Dashboard/EWS + peta hotspot interaktif atau **Slice 4** (Hybrid Chatbot RAG).
+### 9. Frontend React — Revisi Landing + Halaman Dashboard
+- **Landing (`frontend/src/pages/Landing.tsx`):** hero dirombak agar muat dalam satu layar (padding ringkas, peta penuh, tanpa kartu mengambang), judul & konten semua rata tengah, kontras dinaikkan (border ink `1.5px`, teks lebih tegas, aksen off-set), hanya memuat informasi & fitur unggulan.
+- **Dashboard (`frontend/src/pages/Dashboard.tsx`, rute `/dashboard`):** halaman terpisah berisi KPI, grafik tren 30 hari `/api/tren`, peringkat H+1, peta risiko, distribusi kategori, tabel EW S 119 wilayah, dan CTA Telegram.
+- **Data (`useLandingData.ts`):** tambah `tren` dengan fallback dan fetch `/api/tren?provinsi=Jawa%20Timur&days=30`; tombol "Buka Dashboard" mengarah ke `/dashboard`.
+- **Verifikasi:** `npm run build` lulus; render dicek desktop 1440 (landing & dashboard) dan mobile 560.
+
+**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page + halaman Dashboard terpisah selesai. Siap lanjut peta hotspot interaktif 2 level atau **Slice 4** (Hybrid Chatbot RAG).

@@ -17,7 +17,6 @@ export type EwsItem = {
   provinsi: string;
   latitude: number;
   longitude: number;
-  pm2_5_hari_ini?: number;
   pm25_hari_ini: number;
   kategori_hari_ini: string;
   warna_hari_ini: string;
@@ -237,44 +236,40 @@ const FALLBACK_OVERVIEW: Overview = {
   models: [],
 };
 
-function buildFallbackTren(): Tren {
-  const start = new Date(2026, 10, 17);
-  const titik: TrenPoint[] = [];
-  for (let i = 0; i < 32; i += 1) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
+const FALLBACK_TREN: Tren = {
+  kode_kabkota: null,
+  nama_wilayah: 'Jawa Timur',
+  provinsi: 'Jawa Timur',
+  agregasi: 'rata_rata',
+  batas_waspada: 15.5,
+  batas_bahaya: 55.4,
+  tanggal_observasi: '2026-12-16',
+  titik: Array.from({ length: 30 }, (_, i) => {
+    const day = 17 + i;
+    const d = new Date(2026, 10, day);
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const val = 37 + Math.sin(i / 2.7) * 4.5 + i * 0.08;
-    const future = i >= 30;
-    titik.push({
+    const isFuture = i >= 29;
+    const base = 46 + Math.sin(i / 3.2) * 9 + (i % 5) * 1.2;
+    const aktual = isFuture ? null : Math.round(base * 100) / 100;
+    const pred = Math.round((base + Math.sin(i / 2.1) * 2.4) * 100) / 100;
+    return {
       tanggal: iso,
-      aktual: future ? null : Number(val.toFixed(2)),
-      pred_h1: future && i === 31 ? null : Number((val + 2.1).toFixed(2)),
-      pred_h2: Number((val + 4.0).toFixed(2)),
-      band_bawah_h1: Number((val - 6.2).toFixed(2)),
-      band_atas_h1: Number((val + 10.5).toFixed(2)),
-      band_bawah_h2: Number((val - 7.4).toFixed(2)),
-      band_atas_h2: Number((val + 12.8).toFixed(2)),
+      aktual,
+      pred_h1: i < 2 ? null : pred,
+      pred_h2: i < 4 ? null : Math.round((pred + Math.cos(i / 2.6) * 2) * 100) / 100,
+      band_bawah_h1: i < 2 ? null : Math.round((pred - 8) * 100) / 100,
+      band_atas_h1: i < 2 ? null : Math.round((pred + 8) * 100) / 100,
+      band_bawah_h2: i < 4 ? null : Math.round((pred - 13) * 100) / 100,
+      band_atas_h2: i < 4 ? null : Math.round((pred + 13) * 100) / 100,
       kategori_aktual: null,
       kategori_h1: null,
       kategori_h2: null,
-      musim: 'Hujan',
-      is_alert: false,
-    });
-  }
-  return {
-    kode_kabkota: null,
-    nama_wilayah: 'Jawa Timur',
-    provinsi: 'Jawa Timur',
-    agregasi: 'rata-rata',
-    batas_waspada: 15.5,
-    batas_bahaya: 55.4,
-    tanggal_observasi: '2026-12-16',
-    titik,
-  };
-}
+      musim: null,
+      is_alert: base > 55.4,
+    };
+  }),
+};
 
-const FALLBACK_TREN = buildFallbackTren();
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:8000';
 
 async function fetchJson<T>(url: string): Promise<T> {

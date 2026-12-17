@@ -342,7 +342,7 @@ export function JavaMap({
           const val = labelValue(it);
           const kategori =
             colorBy === 'h2' ? it.kategori_h2 : colorBy === 'now' ? it.kategori_hari_ini : it.kategori_h1;
-          const showLabel = variant === 'detail' ? idx < 2 : idx === 0;
+          const showLabel = variant === 'detail' && idx < 2;
           const anchor = x > VIEW_W - 190 ? 'end' : x < 170 ? 'start' : 'middle';
           const label = it.nama_kabkota.replace(/^(Kabupaten|Kota) /, '');
           const below = variant === 'detail' && idx === 1;

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   formatAngka,
   formatTanggal,
@@ -32,7 +32,7 @@ const FEATURES = [
     title: 'Peta Risiko Hotspot',
     desc: 'Pemantauan sel risiko spasial dan titik panas Pulau Jawa, bukan pulau lain.',
     icon: <IconLayers />,
-    href: '#peta',
+    href: '/dashboard',
     cta: 'Lihat peta risiko',
   },
   {
@@ -40,7 +40,7 @@ const FEATURES = [
     title: 'Proyeksi Musiman',
     desc: 'Pola bulanan dan kalender risiko untuk perencanaan jangka menengah.',
     icon: <IconActivity />,
-    href: '#tujuan',
+    href: '#sdg',
     cta: 'Pelajari cakupan',
   },
   {
@@ -55,16 +55,10 @@ const FEATURES = [
 
 export function Landing() {
   const { overview, ews, isLive } = useLandingData();
+  const [mapMode, setMapMode] = useState<'now' | 'h1' | 'h2'>('h1');
 
   const mapItems = useMemo(() => ews?.items ?? overview.top_h1, [ews, overview.top_h1]);
   const top = overview.top_h1[0];
-
-  const avgH1 = useMemo(() => {
-    if (!ews || ews.items.length === 0) return 49.8;
-    const vals = ews.items.map((it) => it.pm25_h1).filter((v): v is number => v != null);
-    if (vals.length === 0) return 49.8;
-    return vals.reduce((a, b) => a + b, 0) / vals.length;
-  }, [ews]);
 
   const alertH1 = useMemo(() => {
     if (ews) {
@@ -76,109 +70,86 @@ export function Landing() {
   }, [ews, overview.distribusi_h1]);
 
   const kategoriList = overview.kategori_bmkg;
-  const reportDate = formatTanggal(overview.tanggal_akhir);
   const h1Date = formatTanggal(overview.tanggal_h1);
 
   return (
     <div className="page">
       <section className="hero-shell" id="beranda">
         <nav className="nav-pill" aria-label="Navigasi utama">
-          <div className="nav-pill__links nav-pill__links--left">
-            <a href="#beranda">Beranda</a>
-            <a href="#fitur">Fitur</a>
-            <a href="#peta">Peta Risiko</a>
-          </div>
           <a className="brand" href="#beranda" aria-label="AirGuard SDGs — kembali ke atas">
             <Spark className="brand__spark" />
             <span>AirGuard SDGs</span>
           </a>
-          <div className="nav-pill__links nav-pill__links--right">
-            <a href="#cara-kerja">Cara Kerja</a>
-            <a href="#sdg">SDG</a>
-            <a className="btn btn--solid btn--sm" href="/dashboard">
-              Buka Dashboard
-            </a>
+          <div className="nav-pill__links">
+            <a href="#beranda">Ringkasan</a>
+            <a href="#cara-kerja">Cara kerja</a>
+            <a href="#fitur">Fitur</a>
           </div>
+          <a className="btn btn--solid btn--sm" href="/dashboard">
+            Buka Dashboard
+          </a>
         </nav>
 
-        <div className="hero-content">
-          <p className="hero-eyebrow">
-            <span className="dot dot--live" aria-hidden="true" />
-            Peringatan dini kualitas udara · Pulau Jawa
-          </p>
-          <h1 className="hero-title">
-            Memantau Udara Jawa,
-            <br />
-            <span className="hero-title__accent">Sebelum Risiko Memburuk</span>
-          </h1>
-          <p className="hero-lead">
-            Peringatan dini PM2.5 dan risiko kebakaran lahan untuk 119 kabupaten/kota di Pulau Jawa.
-            Prediksi H+1 dan H+2 siap setiap pukul 06:00 WIB.
-          </p>
+        <div className="hero-grid">
+          <div className="hero-copy">
+            <p className="hero-eyebrow">
+              <span className="dot dot--live" aria-hidden="true" />
+              Peringatan dini kualitas udara · Pulau Jawa
+            </p>
+            <h1 className="hero-title">
+              Lihat wilayah yang perlu <span className="hero-title__accent">siaga lebih dulu.</span>
+            </h1>
+            <p className="hero-lead">
+              Sistem peringatan dini PM2.5 dan risiko kebakaran lahan untuk 119 kabupaten/kota di
+              Pulau Jawa. Prediksi H+1 dan H+2 siap setiap pukul 06:00 WIB.
+            </p>
+            <div className="hero-actions">
+              <a className="btn btn--solid btn--lg" href="/dashboard">
+                Buka peta wilayah
+                <IconArrowRight />
+              </a>
+              <a className="btn btn--ghost btn--lg" href="#cara-kerja">
+                Lihat cara kerja
+              </a>
+            </div>
+            <p className="hero-note">
+              Peringatan risiko adalah estimasi model untuk kewaspadaan dini, bukan klaim medis.
+              Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran.
+            </p>
+          </div>
 
-          <div className="hero-visual">
-            <div className="hero-map-stage">
-              <div className="hero-map-topline">
-                <span className="mono">PULAU JAWA · 6 PROVINSI · 119 KAB/KOTA</span>
-                <span className="mono">105.0°–114.8° BT</span>
+          <div className="hero-map-stage">
+            <div className="hero-map-head">
+              <div className="hero-map-head__title">
+                <span className="mono hero-map-head__tag">PETA RISIKO WILAYAH</span>
+                <strong>
+                  {mapMode === 'now' ? 'Aktual' : mapMode === 'h1' ? 'Besok · H+1' : 'Lusa · H+2'}
+                </strong>
               </div>
-              <JavaMap items={mapItems} variant="hero" />
-              <div className="hero-map-legend" aria-label="Legenda kategori kualitas udara">
-                {kategoriList.map((k) => (
-                  <span key={k.nama_kategori}>
-                    <i style={{ background: kategoriWarna(k.nama_kategori) }} />
-                    {k.nama_kategori}
-                  </span>
+              <div className="map-tabs" role="tablist" aria-label="Pilih horizon peta">
+                {(['now', 'h1', 'h2'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={mapMode === m}
+                    className={`map-tab ${mapMode === m ? 'map-tab--on' : ''}`}
+                    onClick={() => setMapMode(m)}
+                  >
+                    {m === 'now' ? 'Aktual' : m === 'h1' ? 'Besok' : 'Lusa'}
+                  </button>
                 ))}
               </div>
             </div>
-
-            <div className="hero-chips">
-              {top && (
-                <div className="hero-chip hero-chip--alert">
-                  <span className="dot" style={{ background: kategoriWarna(top.kategori_h1) }} />
-                  <div>
-                    <span className="hero-chip__label">Titik risiko tertinggi H+1</span>
-                    <strong>{top.nama_kabkota}</strong>
-                    <span className="hero-chip__value mono">
-                      {formatAngka(top.pm25_h1)} µg/m³ · {top.kategori_h1}
-                    </span>
-                  </div>
-                </div>
-              )}
-              <div className="hero-chip">
-                <div>
-                  <span className="hero-chip__label">Data per</span>
-                  <strong>{reportDate}</strong>
-                  <span className="hero-chip__value">Diperbarui 06:00 WIB</span>
-                </div>
-              </div>
+            <JavaMap items={mapItems} variant="hero" colorBy={mapMode} />
+            <div className="hero-map-legend" aria-label="Legenda kategori kualitas udara">
+              {kategoriList.map((k) => (
+                <span key={k.nama_kategori}>
+                  <i style={{ background: kategoriWarna(k.nama_kategori) }} />
+                  {k.nama_kategori}
+                </span>
+              ))}
             </div>
-          </div>
-
-          <ul className="hero-facts">
-            <li>
-              <span className="mono">119</span> kabupaten/kota
-            </li>
-            <li>
-              <span className="mono">6</span> provinsi
-            </li>
-            <li>
-              <span className="mono">4</span> model LightGBM
-            </li>
-            <li>
-              <span className="mono">06:00</span> WIB pembaruan
-            </li>
-          </ul>
-
-          <div className="hero-actions">
-            <a className="btn btn--solid btn--lg" href="/dashboard">
-              Buka Dashboard
-              <IconArrowRight />
-            </a>
-            <a className="btn btn--ghost btn--lg" href="#fitur">
-              Lihat Fitur Unggulan
-            </a>
           </div>
         </div>
       </section>
@@ -274,66 +245,6 @@ export function Landing() {
             <span className="mono feature-note__meta">
               DISTRIBUSI H+1 · {h1Date.toUpperCase()} · {alertH1} WILAYAH &gt; 55,4 µg/m³
             </span>
-          </div>
-        </div>
-      </section>
-
-      <section className="map-section section" id="peta">
-        <div className="container map-layout">
-          <div className="map-card">
-            <header className="map-card__head">
-              <div>
-                <p className="mono map-card__tag">PETA RISIKO · H+1</p>
-                <h3>Pulau Jawa · 6 provinsi · 119 kabupaten/kota</h3>
-              </div>
-              <span className="map-card__date mono">{reportDate}</span>
-            </header>
-            <div className="map-card__canvas">
-              <ContourBackdrop className="map-card__contour" />
-              <JavaMap items={mapItems} variant="detail" />
-            </div>
-            <footer className="map-card__legend">
-              {kategoriList.map((k) => (
-                <span key={k.nama_kategori}>
-                  <i style={{ background: kategoriWarna(k.nama_kategori) }} />
-                  {k.nama_kategori}
-                </span>
-              ))}
-              <span className="map-card__scope mono">Hanya wilayah Jawa</span>
-            </footer>
-          </div>
-
-          <div className="map-copy">
-            <p className="eyebrow">Peta &amp; peringatan</p>
-            <h2 className="section-title">Risiko terbaca per wilayah, bukan sekadar angka rata-rata.</h2>
-            <p className="section-lead">
-              Setiap titik membawa nilai observasi hari ini dan prediksi H+1. Warna mengikuti ambang
-              BMKG/ISPU, bukan sekadar peringkat visual.
-            </p>
-
-            <div className="map-metrics">
-              <div>
-                <span className="mono map-metrics__label">RATA-RATA H+1</span>
-                <p className="mono map-metrics__value">{formatAngka(avgH1)}</p>
-                <small>µg/m³ · 119 wilayah</small>
-              </div>
-              <div>
-                <span className="mono map-metrics__label">ALERT H+1</span>
-                <p className="mono map-metrics__value map-metrics__value--alert">{alertH1}</p>
-                <small>wilayah &gt; 55,4 µg/m³</small>
-              </div>
-            </div>
-
-            <div className="disclaimer-box">
-              <IconLeaf />
-              <div>
-                <strong>“Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran.”</strong>
-                <p>
-                  Peringatan risiko adalah estimasi model untuk membantu kewaspadaan dini dan bukan
-                  klaim medis.
-                </p>
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -535,7 +446,7 @@ export function Landing() {
               <span className="mono footer-col__title">PLATFORM</span>
               <a href="#beranda">Beranda</a>
               <a href="#fitur">Fitur</a>
-              <a href="#peta">Peta Risiko</a>
+              <a href="/dashboard">Peta Risiko</a>
               <a href="/dashboard">Dashboard</a>
             </div>
             <div className="footer-col">

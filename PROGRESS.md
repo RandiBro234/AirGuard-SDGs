@@ -113,4 +113,11 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Hero (`frontend/src/pages/Landing.tsx`, `styles.css`):** shell jadi full-bleed 100% (bukan kartu 1320px), peta lebar penuh, kontur dekoratif dihapus, tinggi peta adaptif agar landing satu layar tanpa hero terpotong.
 - **Dashboard:** tab horizon Hari ini/H+1/H+2 di panel peta + klik wilayah untuk detail; legenda dan tipografi chip dipertegas.
 
+### 11. Hero Split-Layout ala hotspot.id
+- **Struktur:** hero jadi 2 kolom (kiri narasi + garis aksen alert, kanan kartu peta dengan tab Aktual/Besok/Lusa) mengikuti referensi hotspot.id; semua chip "titik risiko tertinggi" dan "data per" dihapus.
+- **Navbar:** header bar terang lebar penuh (logo kiri, pil link di tengah, tombol Buka Dashboard kanan), bukan pil gelap mengambang.
+- **Outline:** hero-shell kembali jadi kartu ber-border ink dengan sudut bulat, tinggi viewport penuh, tanpa elemen terpotong.
+- **Tombol liar dihapus:** CTA ganda di bawah peta ("Lihat Fitur Unggulan" + fakta 119/6/4/06:00) dan seksi peta terpisah dibuang; label titik di peta hero ikut dihilangkan, legenda tetap.
+- **Ikatan:** link `#tujuan` yang mati diperbaiki ke `#sdg`, link `#peta` diarahkan ke `/dashboard`.
+
 **Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page + halaman Dashboard terpisah selesai. Siap lanjut peta hotspot interaktif 2 level atau **Slice 4** (Hybrid Chatbot RAG).

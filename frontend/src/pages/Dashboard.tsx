@@ -10,14 +10,59 @@ import { TrendChart } from '../components/TrendChart';
 import { Spark, IconArrowUpRight, IconPin, IconWind } from '../components/Marks';
 import { kategoriWarna } from './Landing';
 
+type Tab = 'peta' | 'tren' | 'peringkat' | 'wilayah';
+type Mode = 'now' | 'h1' | 'h2';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'peta', label: 'Peta' },
+  { id: 'tren', label: 'Tren' },
+  { id: 'peringkat', label: 'Peringkat' },
+  { id: 'wilayah', label: 'Semua Wilayah' },
+];
+
+const MODES: { id: Mode; label: string; tag: string }[] = [
+  { id: 'now', label: 'Aktual', tag: 'AKTUAL (d0)' },
+  { id: 'h1', label: 'Besok', tag: 'BESOK (d1)' },
+  { id: 'h2', label: 'Lusa', tag: 'LUSA (d2)' },
+];
+
+function nilaiMode(it: EwsItem, mode: Mode): number | null {
+  return mode === 'now' ? it.pm25_hari_ini : mode === 'h1' ? it.pm25_h1 : it.pm25_h2;
+}
+
+function kategoriMode(it: EwsItem, mode: Mode): string | null {
+  return mode === 'now'
+    ? it.kategori_hari_ini
+    : mode === 'h1'
+      ? it.kategori_h1
+      : it.kategori_h2;
+}
+
 export function Dashboard() {
   const { overview, ews, tren, isLive } = useLandingData();
-  const [mapMode, setMapMode] = useState<'now' | 'h1' | 'h2'>('h1');
+  const [tab, setTab] = useState<Tab>('peta');
+  const [mapMode, setMapMode] = useState<Mode>('h1');
   const [selected, setSelected] = useState<EwsItem | null>(null);
 
   const mapItems = useMemo(() => ews?.items ?? overview.top_h1, [ews, overview.top_h1]);
   const chartPoints = useMemo(() => tren.titik.slice(-24), [tren.titik]);
   const kategoriList = overview.kategori_bmkg;
+
+  const distribusi = useMemo(() => {
+    const fromEws: Record<string, number> = {};
+    if (ews) {
+      for (const it of ews.items) {
+        const k = kategoriMode(it, mapMode);
+        if (k) fromEws[k] = (fromEws[k] ?? 0) + 1;
+      }
+      return fromEws;
+    }
+    return mapMode === 'now'
+      ? overview.distribusi_hari_ini
+      : mapMode === 'h1'
+        ? overview.distribusi_h1
+        : overview.distribusi_h2;
+  }, [ews, mapMode, overview.distribusi_hari_ini, overview.distribusi_h1, overview.distribusi_h2]);
 
   const avgNow = useMemo(() => {
     if (!ews || ews.items.length === 0) return null;
@@ -38,8 +83,24 @@ export function Dashboard() {
       .reduce((sum, [, n]) => sum + n, 0);
   }, [ews, overview.distribusi_h1]);
 
+  const ranking = useMemo(
+    () =>
+      [...(ews?.items ?? overview.top_h1)]
+        .filter((it) => nilaiMode(it, mapMode) != null)
+        .sort((a, b) => (nilaiMode(b, mapMode) ?? 0) - (nilaiMode(a, mapMode) ?? 0))
+        .slice(0, 20),
+    [ews, overview.top_h1, mapMode],
+  );
+
   const reportDate = formatTanggal(overview.tanggal_akhir);
   const h1Date = formatTanggal(overview.tanggal_h1);
+  const h2Date = formatTanggal(overview.tanggal_h2);
+
+  const modeDate: Record<Mode, string> = {
+    now: reportDate,
+    h1: h1Date,
+    h2: h2Date,
+  };
 
   return (
     <div className="page dashboard-page">
@@ -49,56 +110,144 @@ export function Dashboard() {
             <Spark className="brand__spark" />
             <span>AirGuard SDGs</span>
           </a>
-          <nav className="dash-nav" aria-label="Navigasi dashboard">
-            <a href="/">Beranda</a>
-            <a href="#peta">Peta</a>
-            <a href="#tren">Tren</a>
-            <a href="#peringkat">Peringkat</a>
-            <a href="#semua-wilayah">Semua Wilayah</a>
+          <nav className="dash-tabs" role="tablist" aria-label="Navigasi dashboard">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`dash-tab ${tab === t.id ? 'dash-tab--on' : ''}`}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
           </nav>
-          <span className={`live-pill live-pill--ink ${isLive ? 'live-pill--on' : ''}`}>
-            <span className="dot" />
-            {isLive ? 'Data live' : 'Pratinjau'}
-          </span>
+          <div className="dash-top__side">
+            <span className={`live-pill live-pill--ink ${isLive ? 'live-pill--on' : ''}`}>
+              <span className="dot" />
+              {isLive ? 'Data live' : 'Pratinjau'}
+            </span>
+            <a className="btn btn--sm btn--solid dash-top__cta" href="https://t.me/airguard_jawa_ews_bot" target="_blank" rel="noreferrer">
+              Telegram
+            </a>
+          </div>
         </div>
       </header>
 
-      <section className="dash-hero">
-        <div className="container dash-hero__inner">
-          <div>
-            <p className="eyebrow eyebrow--light">Dashboard peringatan dini · Pulau Jawa</p>
-            <h1>Kondisi udara dan proyeksi H+1/H+2.</h1>
-            <p className="dash-hero__meta mono">
-              DATA PER {reportDate.toUpperCase()} · PREDIKSI H+1 {h1Date.toUpperCase()} · 06:00 WIB
-            </p>
-          </div>
-          <div className="dash-kpis">
-            <div className="dash-kpi">
-              <span className="mono">RATA-RATA HARI INI</span>
-              <strong className="mono">{avgNow == null ? '–' : formatAngka(avgNow)}</strong>
-              <small>µg/m³ · 119 wilayah</small>
-            </div>
-            <div className="dash-kpi">
-              <span className="mono">RATA-RATA H+1</span>
-              <strong className="mono">{avgH1 == null ? '–' : formatAngka(avgH1)}</strong>
-              <small>µg/m³ · prediksi</small>
-            </div>
-            <div className="dash-kpi dash-kpi--alert">
-              <span className="mono">ALERT H+1</span>
-              <strong className="mono">{alertH1}</strong>
-              <small>wilayah &gt; 55,4 µg/m³</small>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <main className="container dash-main">
-        <div className="dash-grid" id="tren">
-          <article className="dash-card dash-card--chart">
-            <header className="dash-card__head">
+      <main className="dash-main dash-main--wide">
+        {tab === 'peta' && (
+          <section className="map-view" aria-label="Peta risiko wilayah Pulau Jawa">
+            <header className="map-view__head">
               <div>
-                <p className="mono dash-card__tag">TREN PM2.5 · JAWA TIMUR · 30 HARI</p>
-                <h2>Aktual vs prediksi</h2>
+                <p className="mono dash-card__tag">
+                  PETA RISIKO WILAYAH · PULAU JAWA · 6 PROVINSI · 119 KABUPATEN/KOTA
+                </p>
+                <h1>Pulau Jawa</h1>
+                <p className="map-view__meta mono">
+                  {mapMode === 'now' ? 'AKTUAL' : 'PREDIKSI'} {modeDate[mapMode].toUpperCase()} · PEMBARUAN 06:00 WIB
+                </p>
+              </div>
+              <div className="map-tabs" role="tablist" aria-label="Pilih horizon peta">
+                {MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={mapMode === m.id}
+                    className={`map-tab ${mapMode === m.id ? 'map-tab--on' : ''}`}
+                    onClick={() => {
+                      setMapMode(m.id);
+                      setSelected(null);
+                    }}
+                  >
+                    {m.tag}
+                  </button>
+                ))}
+              </div>
+            </header>
+
+            <div className="map-view__canvas">
+              <JavaMap
+                items={mapItems}
+                variant="detail"
+                colorBy={mapMode}
+                selectedKode={selected?.kode_kabkota ?? null}
+                onSelect={(it) =>
+                  setSelected((prev) =>
+                    prev?.kode_kabkota === it.kode_kabkota ? null : it,
+                  )
+                }
+              />
+              {selected && (
+                <aside className="map-detail" aria-label="Detail wilayah terpilih">
+                  <button
+                    type="button"
+                    className="map-detail__close"
+                    aria-label="Tutup detail wilayah"
+                    onClick={() => setSelected(null)}
+                  >
+                    ×
+                  </button>
+                  <span className="mono map-detail__label">WILAYAH TERPILIH</span>
+                  <strong>{selected.nama_kabkota}</strong>
+                  <small>{selected.provinsi}</small>
+                  <div className="map-detail__rows">
+                    {MODES.map((m) => {
+                      const kat = kategoriMode(selected, m.id);
+                      return (
+                        <div key={m.id} className={m.id === mapMode ? 'is-active' : ''}>
+                          <span>{m.label}</span>
+                          <b className="mono">{formatAngka(nilaiMode(selected, m.id))}</b>
+                          <em style={{ background: kategoriWarna(kat) }}>{kat ?? '-'}</em>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {(mapMode === 'h1'
+                    ? selected.rekomendasi_h1
+                    : mapMode === 'h2'
+                      ? selected.rekomendasi_h2
+                      : null) && (
+                    <p className="map-detail__note">
+                      {mapMode === 'h1' ? selected.rekomendasi_h1 : selected.rekomendasi_h2}
+                    </p>
+                  )}
+                </aside>
+              )}
+            </div>
+
+            <footer className="map-view__foot">
+              <div className="map-legend">
+                {kategoriList.map((k) => (
+                  <span key={k.nama_kategori}>
+                    <i style={{ background: kategoriWarna(k.nama_kategori) }} />
+                    {k.nama_kategori}
+                    <b className="mono">{distribusi[k.nama_kategori] ?? 0}</b>
+                  </span>
+                ))}
+                <span className="map-legend__hint mono">KLIK KAB/KOTA UNTUK DETAIL</span>
+              </div>
+              <div className="disclaimer-compact">
+                <IconWind />
+                <span>
+                  Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
+                </span>
+              </div>
+            </footer>
+          </section>
+        )}
+
+        {tab === 'tren' && (
+          <section className="dash-panel" aria-label="Tren kualitas udara">
+            <header className="map-view__head">
+              <div>
+                <p className="mono dash-card__tag">TREN PM2.5 · {tren.nama_wilayah.toUpperCase()} · 30 HARI</p>
+                <h1>Aktual vs prediksi</h1>
+                <p className="map-view__meta mono">
+                  DATA PER {reportDate.toUpperCase()} · H+1 {h1Date.toUpperCase()} · H+2 {h2Date.toUpperCase()} · 06:00 WIB
+                </p>
               </div>
               <div className="chart-legend" aria-label="Legenda grafik">
                 <span>
@@ -112,271 +261,192 @@ export function Dashboard() {
                 </span>
               </div>
             </header>
-            <TrendChart points={chartPoints} batasBahaya={tren.batas_bahaya} />
-            <footer className="dash-card__foot">
-              <span>Pita redup = rentang ketidakpastian H+1</span>
-              <span className="mono">Ambang Tidak Sehat 55,4 µg/m³</span>
-            </footer>
-          </article>
 
-          <article className="dash-card dash-card--rank" id="peringkat">
-            <header className="dash-card__head">
-              <div>
-                <p className="mono dash-card__tag">PERINGKAT H+1 · {h1Date.toUpperCase()}</p>
-                <h2>Wilayah prioritas</h2>
+            <div className="dash-stat-row">
+              <div className="dash-stat">
+                <span className="mono">RATA-RATA HARI INI</span>
+                <strong className="mono">{avgNow == null ? '–' : formatAngka(avgNow)}</strong>
+                <small>µg/m³ · 119 wilayah</small>
               </div>
-            </header>
-            <ol className="rank-list">
-              {overview.top_h1.map((it, idx) => (
-                <li key={it.kode_kabkota} className="rank-row">
-                  <span className="rank-row__no mono">{String(idx + 1).padStart(2, '0')}</span>
-                  <span className="rank-row__main">
-                    <strong>{it.nama_kabkota}</strong>
-                    <small>{it.provinsi}</small>
-                  </span>
-                  <span className="rank-row__val mono">{formatAngka(it.pm25_h1)}</span>
-                  <span
-                    className="rank-chip"
-                    style={{
-                      background: kategoriWarna(it.kategori_h1),
-                      color: kategoriTeks(it.kategori_h1),
-                    }}
-                  >
-                    {it.kategori_h1}
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <footer className="dash-card__foot">
-              <span>Rata-rata H+1 Pulau Jawa: {avgH1 == null ? '–' : `${formatAngka(avgH1)} µg/m³`}</span>
-              <a className="dash-card__link mono" href="#semua-wilayah">
-                LIHAT SEMUA WILAYAH →
-              </a>
-            </footer>
-          </article>
-        </div>
-
-        <div className="dash-grid dash-grid--map" id="peta">
-          <article className="dash-card dash-card--map">
-            <header className="dash-card__head">
-              <div>
-                <p className="mono dash-card__tag">
-                  PETA RISIKO · {mapMode === 'now' ? 'HARI INI' : mapMode === 'h1' ? 'H+1' : 'H+2'}
-                </p>
-                <h2>Pulau Jawa · 6 provinsi · 119 kabupaten/kota</h2>
+              <div className="dash-stat">
+                <span className="mono">RATA-RATA H+1</span>
+                <strong className="mono">{avgH1 == null ? '–' : formatAngka(avgH1)}</strong>
+                <small>µg/m³ · prediksi</small>
               </div>
-              <div className="map-tabs" role="tablist" aria-label="Pilih horizon peta">
-                {(['now', 'h1', 'h2'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="tab"
-                    aria-selected={mapMode === m}
-                    className={`map-tab ${mapMode === m ? 'map-tab--on' : ''}`}
-                    onClick={() => {
-                      setMapMode(m);
-                      setSelected(null);
-                    }}
-                  >
-                    {m === 'now' ? 'Hari ini' : m === 'h1' ? 'H+1' : 'H+2'}
-                  </button>
-                ))}
+              <div className="dash-stat dash-stat--alert">
+                <span className="mono">ALERT H+1</span>
+                <strong className="mono">{alertH1}</strong>
+                <small>wilayah &gt; 55,4 µg/m³</small>
               </div>
-            </header>
-            <div className="map-card__canvas">
-              <JavaMap
-                items={mapItems}
-                variant="detail"
-                colorBy={mapMode}
-                selectedKode={selected?.kode_kabkota ?? null}
-                onSelect={setSelected}
-              />
             </div>
-            {selected && (
-              <div className="map-selected">
+
+            <article className="dash-card dash-card--chart">
+              <TrendChart points={chartPoints} batasBahaya={tren.batas_bahaya} />
+              <footer className="dash-card__foot">
+                <span>Pita redup = rentang ketidakpastian H+1</span>
+                <span className="mono">Ambang Tidak Sehat 55,4 µg/m³</span>
+              </footer>
+            </article>
+          </section>
+        )}
+
+        {tab === 'peringkat' && (
+          <section className="dash-panel" aria-label="Peringkat wilayah">
+            <article className="dash-card">
+              <header className="map-view__head">
                 <div>
-                  <span className="mono map-selected__label">WILAYAH TERPILIH</span>
-                  <strong>{selected.nama_kabkota}</strong>
-                  <small>{selected.provinsi}</small>
+                  <p className="mono dash-card__tag">
+                    PERINGKAT WILAYAH · {modeDate[mapMode].toUpperCase()}
+                  </p>
+                  <h1>Wilayah prioritas</h1>
                 </div>
-                <div className="map-selected__vals">
-                  <div>
-                    <small>Hari ini</small>
-                    <span className="mono">{formatAngka(selected.pm25_hari_ini)}</span>
-                    <em style={{ background: kategoriWarna(selected.kategori_hari_ini) }}>
-                      {selected.kategori_hari_ini}
-                    </em>
-                  </div>
-                  <div>
-                    <small>H+1</small>
-                    <span className="mono">{formatAngka(selected.pm25_h1)}</span>
-                    <em style={{ background: kategoriWarna(selected.kategori_h1) }}>
-                      {selected.kategori_h1 ?? '-'}
-                    </em>
-                  </div>
-                  <div>
-                    <small>H+2</small>
-                    <span className="mono">{formatAngka(selected.pm25_h2)}</span>
-                    <em style={{ background: kategoriWarna(selected.kategori_h2) }}>
-                      {selected.kategori_h2 ?? '-'}
-                    </em>
-                  </div>
+                <div className="map-tabs" role="tablist" aria-label="Pilih horizon peringkat">
+                  {MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={mapMode === m.id}
+                      className={`map-tab ${mapMode === m.id ? 'map-tab--on' : ''}`}
+                      onClick={() => setMapMode(m.id)}
+                    >
+                      {m.tag}
+                    </button>
+                  ))}
                 </div>
-              </div>
-            )}
-            <footer className="map-card__legend">
-              {kategoriList.map((k) => (
-                <span key={k.nama_kategori}>
-                  <i style={{ background: kategoriWarna(k.nama_kategori) }} />
-                  {k.nama_kategori}
-                </span>
-              ))}
-              <span className="map-card__scope mono">Klik kab/kota untuk detail</span>
-            </footer>
-          </article>
-
-          <aside className="dash-card dash-card--dist">
-            <header className="dash-card__head">
-              <div>
-                <p className="mono dash-card__tag">DISTRIBUSI H+1</p>
-                <h2>Sebaran kategori</h2>
-              </div>
-              <span className="map-card__date mono">{h1Date}</span>
-            </header>
-            <p className="dist-big">
-              <span className="mono">{alertH1}</span>
-              <span>wilayah di atas ambang Tidak Sehat</span>
-            </p>
-            <ul className="dist-list">
-              {kategoriList.map((k) => {
-                const count = overview.distribusi_h1[k.nama_kategori] ?? 0;
-                const pct = Math.round((count / overview.total_wilayah) * 100);
-                return (
-                  <li key={k.nama_kategori}>
-                    <div className="dist-list__top">
-                      <span>
-                        <i style={{ background: kategoriWarna(k.nama_kategori) }} />
-                        {k.nama_kategori}
+              </header>
+              <ol className="rank-list">
+                {ranking.map((it, idx) => {
+                  const kat = kategoriMode(it, mapMode);
+                  return (
+                    <li key={it.kode_kabkota} className="rank-row">
+                      <span className="rank-row__no mono">{String(idx + 1).padStart(2, '0')}</span>
+                      <span className="rank-row__main">
+                        <strong>{it.nama_kabkota}</strong>
+                        <small>{it.provinsi}</small>
                       </span>
-                      <span className="mono">
-                        {count} · {pct}%
-                      </span>
-                    </div>
-                    <div className="dist-bar">
+                      <span className="rank-row__val mono">{formatAngka(nilaiMode(it, mapMode))}</span>
                       <span
+                        className="rank-chip"
                         style={{
-                          width: `${Math.max(pct, count > 0 ? 3 : 0)}%`,
-                          background: kategoriWarna(k.nama_kategori),
-                        }}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="disclaimer-compact">
-              <IconWind />
-              <span>
-                Hotspot adalah deteksi satelit, bukan konfirmasi kebakaran. Bukan klaim medis.
-              </span>
-            </div>
-          </aside>
-        </div>
-
-        <article className="dash-card dash-table-card" id="semua-wilayah">
-          <header className="dash-card__head">
-            <div>
-              <p className="mono dash-card__tag">TABEL EWS · H+1</p>
-              <h2>Semua wilayah Pulau Jawa</h2>
-            </div>
-            <span className="map-card__date mono">{ews?.items.length ?? overview.total_wilayah} wilayah</span>
-          </header>
-          <div className="table-scroll">
-            <table className="ews-table">
-              <thead>
-                <tr>
-                  <th>Kabupaten/Kota</th>
-                  <th>Provinsi</th>
-                  <th className="num">Hari ini</th>
-                  <th>Kategori</th>
-                  <th className="num">H+1</th>
-                  <th>Kategori H+1</th>
-                  <th className="num">H+2</th>
-                  <th>Kategori H+2</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(ews?.items ?? overview.top_h1).map((it) => (
-                  <tr key={it.kode_kabkota}>
-                    <td className="strong">{it.nama_kabkota}</td>
-                    <td>{it.provinsi}</td>
-                    <td className="num mono">{formatAngka(it.pm25_hari_ini)}</td>
-                    <td>
-                      <span
-                        className="cat-chip"
-                        style={{
-                          background: kategoriWarna(it.kategori_hari_ini),
-                          color: kategoriTeks(it.kategori_hari_ini),
+                          background: kategoriWarna(kat),
+                          color: kategoriTeks(kat),
                         }}
                       >
-                        {it.kategori_hari_ini}
+                        {kat ?? '-'}
                       </span>
-                    </td>
-                    <td className="num mono">{formatAngka(it.pm25_h1)}</td>
-                    <td>
-                      {it.kategori_h1 && (
-                        <span
-                          className="cat-chip"
-                          style={{
-                            background: kategoriWarna(it.kategori_h1),
-                            color: kategoriTeks(it.kategori_h1),
-                          }}
-                        >
-                          {it.kategori_h1}
-                        </span>
-                      )}
-                    </td>
-                    <td className="num mono">{formatAngka(it.pm25_h2)}</td>
-                    <td>
-                      {it.kategori_h2 && (
-                        <span
-                          className="cat-chip"
-                          style={{
-                            background: kategoriWarna(it.kategori_h2),
-                            color: kategoriTeks(it.kategori_h2),
-                          }}
-                        >
-                          {it.kategori_h2}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </article>
+                    </li>
+                  );
+                })}
+              </ol>
+              <footer className="dash-card__foot">
+                <span>Rata-rata H+1 Pulau Jawa: {avgH1 == null ? '–' : `${formatAngka(avgH1)} µg/m³`}</span>
+                <button type="button" className="dash-card__link mono" onClick={() => setTab('wilayah')}>
+                  LIHAT SEMUA WILAYAH →
+                </button>
+              </footer>
+            </article>
+          </section>
+        )}
 
-        <div className="dash-bottom-cta">
-          <div>
-            <p className="eyebrow">Notifikasi Telegram · @airguard_jawa_ews_bot</p>
-            <h2>Terima ringkasan wilayah Anda setiap 06:00 WIB.</h2>
-          </div>
-          <div className="dash-bottom-cta__actions">
-            <a
-              className="btn btn--solid btn--lg"
-              href="https://t.me/airguard_jawa_ews_bot"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Mulai di Telegram
-              <IconArrowUpRight />
-            </a>
-            <a className="btn btn--ghost btn--lg" href="/">
-              <IconPin /> Kembali ke beranda
-            </a>
-          </div>
-        </div>
+        {tab === 'wilayah' && (
+          <section className="dash-panel" aria-label="Semua wilayah Pulau Jawa">
+            <article className="dash-card dash-table-card">
+              <header className="dash-card__head">
+                <div>
+                  <p className="mono dash-card__tag">TABEL EWS · PULAU JAWA · 6 PROVINSI</p>
+                  <h2>Semua wilayah Pulau Jawa</h2>
+                </div>
+                <span className="map-card__date mono">{ews?.items.length ?? overview.total_wilayah} wilayah</span>
+              </header>
+              <div className="table-scroll">
+                <table className="ews-table">
+                  <thead>
+                    <tr>
+                      <th>Kabupaten/Kota</th>
+                      <th>Provinsi</th>
+                      <th className="num">Hari ini</th>
+                      <th>Kategori</th>
+                      <th className="num">H+1</th>
+                      <th>Kategori H+1</th>
+                      <th className="num">H+2</th>
+                      <th>Kategori H+2</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(ews?.items ?? overview.top_h1).map((it) => (
+                      <tr key={it.kode_kabkota}>
+                        <td className="strong">{it.nama_kabkota}</td>
+                        <td>{it.provinsi}</td>
+                        <td className="num mono">{formatAngka(it.pm25_hari_ini)}</td>
+                        <td>
+                          <span
+                            className="cat-chip"
+                            style={{
+                              background: kategoriWarna(it.kategori_hari_ini),
+                              color: kategoriTeks(it.kategori_hari_ini),
+                            }}
+                          >
+                            {it.kategori_hari_ini}
+                          </span>
+                        </td>
+                        <td className="num mono">{formatAngka(it.pm25_h1)}</td>
+                        <td>
+                          {it.kategori_h1 && (
+                            <span
+                              className="cat-chip"
+                              style={{
+                                background: kategoriWarna(it.kategori_h1),
+                                color: kategoriTeks(it.kategori_h1),
+                              }}
+                            >
+                              {it.kategori_h1}
+                            </span>
+                          )}
+                        </td>
+                        <td className="num mono">{formatAngka(it.pm25_h2)}</td>
+                        <td>
+                          {it.kategori_h2 && (
+                            <span
+                              className="cat-chip"
+                              style={{
+                                background: kategoriWarna(it.kategori_h2),
+                                color: kategoriTeks(it.kategori_h2),
+                              }}
+                            >
+                              {it.kategori_h2}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <div className="dash-bottom-cta">
+              <div>
+                <p className="eyebrow">Notifikasi Telegram · @airguard_jawa_ews_bot</p>
+                <h2>Terima ringkasan wilayah Anda setiap 06:00 WIB.</h2>
+              </div>
+              <div className="dash-bottom-cta__actions">
+                <a
+                  className="btn btn--solid btn--lg"
+                  href="https://t.me/airguard_jawa_ews_bot"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Mulai di Telegram
+                  <IconArrowUpRight />
+                </a>
+                <a className="btn btn--ghost btn--lg" href="/">
+                  <IconPin /> Kembali ke beranda
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
       </main>
 
       <footer className="footer footer--compact">

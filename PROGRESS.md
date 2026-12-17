@@ -120,4 +120,10 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Tombol liar dihapus:** CTA ganda di bawah peta ("Lihat Fitur Unggulan" + fakta 119/6/4/06:00) dan seksi peta terpisah dibuang; label titik di peta hero ikut dihilangkan, legenda tetap.
 - **Ikatan:** link `#tujuan` yang mati diperbaiki ke `#sdg`, link `#peta` diarahkan ke `/dashboard`.
 
-**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page + halaman Dashboard terpisah selesai. Siap lanjut peta hotspot interaktif 2 level atau **Slice 4** (Hybrid Chatbot RAG).
+### 12. Dashboard Tab-Bar, Peta Jadi Halaman Utama
+- **Navigasi tab:** topbar dashboard kini berisi tab `Peta · Tren · Peringkat · Semua Wilayah` + status live + tombol Telegram; hero gelap dan KPI besar dihapus.
+- **Peta utama:** tab default `Peta` menampilkan kartu peta penuh lebar (119 kab/kota, basemap, skala, arah utara) dengan switcher horizon ala spesifikasi `AKTUAL (d0) / BESOK (d1) / LUSA (d2)`, meta tanggal, panel detail wilayah mengambang saat klik (tutup dengan ×), legenda berisi jumlah wilayah per kategori, dan disclaimer selalu terlihat.
+- **Tab lain:** `Tren` = 3 kartu statistik + grafik aktual vs prediksi; `Peringkat` = top 20 wilayah per horizon; `Semua Wilayah` = tabel EWS 119 baris + CTA Telegram.
+- **Catatan spesifikasi:** kontrak data hotspot (`risk_d0..3`, `hotspots_72h`, `kabupaten_risk`, `TULAT/d3`) dan Level 2 diorama isometrik belum diimplementasikan karena data/endpoint-nya belum ada di backend PM2.5 saat ini.
+
+**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page + dashboard tab-bar dengan peta utama selesai. Siap lanjut kontrak data hotspot 2 level atau **Slice 4** (Hybrid Chatbot RAG).

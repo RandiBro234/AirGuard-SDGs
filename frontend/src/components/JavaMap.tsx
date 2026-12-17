@@ -180,11 +180,19 @@ export function JavaMap({
   const [kabPaths, setKabPaths] = useState<KabPath[] | null>(kabCache);
   const [failed, setFailed] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{ active: boolean; moved: boolean; x: number; y: number; vb: ViewBox }>({
+  const dragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    x: number;
+    y: number;
+    pointerId: number;
+    vb: ViewBox;
+  }>({
     active: false,
     moved: false,
     x: 0,
     y: 0,
+    pointerId: -1,
     vb: { x: world.x, y: world.y, w: world.w, h: world.h },
   });
   const [vb, setVb] = useState<ViewBox>({ x: world.x, y: world.y, w: world.w, h: world.h });
@@ -294,8 +302,14 @@ export function JavaMap({
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!interactive) return;
     const cur = vbRef.current;
-    dragRef.current = { active: true, moved: false, x: e.clientX, y: e.clientY, vb: { ...cur } };
-    (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
+    dragRef.current = {
+      active: true,
+      moved: false,
+      x: e.clientX,
+      y: e.clientY,
+      vb: { ...cur },
+      pointerId: e.pointerId,
+    };
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -303,7 +317,15 @@ export function JavaMap({
     if (!interactive || !d.active) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) d.moved = true;
+    if (!d.moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+      d.moved = true;
+      // Capture baru diambil setelah gerakan melewati ambang, agar klik kab/kota tetap kena ke path.
+      try {
+        e.currentTarget.setPointerCapture(d.pointerId);
+      } catch {
+        /* pointer may already be released */
+      }
+    }
     if (!d.moved) return;
     const el = svgRef.current;
     if (!el) return;
@@ -318,7 +340,9 @@ export function JavaMap({
   const endDrag = (e: React.PointerEvent<SVGSVGElement>) => {
     if (dragRef.current.active) {
       try {
-        (e.currentTarget as SVGSVGElement).releasePointerCapture(e.pointerId);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
       } catch {
         /* pointer may already be released */
       }

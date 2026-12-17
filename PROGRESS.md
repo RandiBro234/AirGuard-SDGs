@@ -12,7 +12,7 @@
 - [x] **Infrastruktur DB & Container (Schema + Docker)** (`b214774`)
 - [x] **Slice 1b:** Seed CSV historis ke PostgreSQL (`db/seed.py`) + verifikasi Docker DB (`2b16306`)
 - [x] **Slice 1c:** Backend FastAPI inti (`/api/overview`, `/api/ews`, `/api/geojson`)
-- [ ] **Slice 1d:** Frontend React + Vite (Beranda & EWS H+1/H+2 + Peta GeoJSON)
+- [ ] **Slice 1d:** Frontend React + Vite (Landing page selesai, dashboard menyusul)
 - [x] **Slice 2:** Pipeline harian 06:00 WIB (Open-Meteo polutan+cuaca, inferensi 4 model, Telegram Bot GPS)
 - [x] **Slice 3:** Endpoint Proyeksi Musiman, Analitik/Evaluasi, dan Tren Grafik Line (`/api/tren`)
 - [ ] **Slice 4:** Hybrid Chatbot (SQL Tool + `pgvector` RAG)
@@ -91,4 +91,15 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Update `GET /api/ews/{kode_kabkota}`:** tambah `pm25_ma7`, `kategori_aktual`, garis ambang `batas_waspada`/`batas_bahaya`, dan `riwayat_harian` (nilai dibulatkan 2 desimal).
 - **Verifikasi:** Semua endpoint (`/api/proyeksi`, `/api/analitik`, `/api/tren`, `/api/ews/{kode}`) lulus uji `TestClient` dan sudah aktif di `http://localhost:8000/docs` (10 path).
 
-**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Siap ke **Slice 1d** (Frontend React + grafik line aktual/prediksi) atau **Slice 4** (Hybrid Chatbot RAG).
+### 8. Frontend React — Landing Page (Slice 1d awal)
+- **Stack:** React 19 + TypeScript + Vite 6, CSS custom properties (tanpa Tailwind/UI kit), font Plus Jakarta Sans + IBM Plex Mono (`tabular-nums`).
+- **Tema:** editorial terang — kertas `#F7F5F0`, ink `#14212B`, teal `#0F5C5C`, alert `#D64B2A`, aksen BMKG semantik.
+- **File baru di `frontend/`:** `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/main.tsx`, `src/App.tsx`, `src/styles.css`, `src/hooks/useLandingData.ts`, `src/components/JavaMap.tsx`, `src/components/TrendChart.tsx`, `src/components/Marks.tsx`, `src/assets/jawa-provinsi.json`.
+- **Fitur landing page:**
+  - Navbar pil gelap, hero lengkung dengan peta SVG Pulau Jawa (6 provinsi, batas bingkai `105.0–114.8 BT`, `-8.9 s/d -5.7 LS`) + titik risiko H+1.
+  - Pita kontras teal dengan 4 statistik, pratinjau grafik garis (aktual solid, H+1 putus-putus, H+2 titik-titik, pita ketidakpastian, ambang `55,4`), dan peringkat 4 wilayah prioritas.
+  - 4 baris fitur bernomor, kartu distribusi kategori H+1, peta risiko detail, disclaimer hotspot, 3 kartu SDG, 4 langkah cara kerja, pernyataan tipografi besar, kartu CTA Telegram dengan mock percakapan bot, footer lengkap.
+- **Data:** memanggil `GET /api/overview`, `/api/ews?horizon=1`, `/api/tren?provinsi=Jawa%20Timur&days=30` (fallback data pratinjau jika API mati).
+- **Verifikasi:** `npm run build` lulus; render dicek di viewport `1440×1100` dan tangkapan penuh.
+
+**Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page frontend selesai; siap lanjut halaman Dashboard/EWS + peta hotspot interaktif atau **Slice 4** (Hybrid Chatbot RAG).

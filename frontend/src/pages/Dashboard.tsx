@@ -1,31 +1,21 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   formatAngka,
   formatTanggal,
   useLandingData,
   type EwsItem,
 } from '../hooks/useLandingData';
-import { JavaMap, type MapPoint } from '../components/JavaMap';
+import { JavaMap } from '../components/JavaMap';
 import { TrendChart } from '../components/TrendChart';
 import { Spark, IconArrowUpRight, IconPin, IconWind } from '../components/Marks';
 import { kategoriWarna } from './Landing';
 
-function toMapPoints(items: EwsItem[]): MapPoint[] {
-  return items.slice(0, 4).map((it) => ({
-    id: it.kode_kabkota,
-    nama: it.nama_kabkota,
-    provinsi: it.provinsi,
-    kategori: it.kategori_h1,
-    value: it.pm25_h1,
-    lat: it.latitude,
-    lon: it.longitude,
-  }));
-}
-
 export function Dashboard() {
   const { overview, ews, tren, isLive } = useLandingData();
+  const [mapMode, setMapMode] = useState<'now' | 'h1' | 'h2'>('h1');
+  const [selected, setSelected] = useState<EwsItem | null>(null);
 
-  const mapPoints = useMemo(() => toMapPoints(overview.top_h1), [overview.top_h1]);
+  const mapItems = useMemo(() => ews?.items ?? overview.top_h1, [ews, overview.top_h1]);
   const chartPoints = useMemo(() => tren.titik.slice(-24), [tren.titik]);
   const kategoriList = overview.kategori_bmkg;
 
@@ -170,14 +160,70 @@ export function Dashboard() {
           <article className="dash-card dash-card--map">
             <header className="dash-card__head">
               <div>
-                <p className="mono dash-card__tag">PETA RISIKO · H+1</p>
+                <p className="mono dash-card__tag">
+                  PETA RISIKO · {mapMode === 'now' ? 'HARI INI' : mapMode === 'h1' ? 'H+1' : 'H+2'}
+                </p>
                 <h2>Pulau Jawa · 6 provinsi · 119 kabupaten/kota</h2>
               </div>
-              <span className="map-card__date mono">{reportDate}</span>
+              <div className="map-tabs" role="tablist" aria-label="Pilih horizon peta">
+                {(['now', 'h1', 'h2'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={mapMode === m}
+                    className={`map-tab ${mapMode === m ? 'map-tab--on' : ''}`}
+                    onClick={() => {
+                      setMapMode(m);
+                      setSelected(null);
+                    }}
+                  >
+                    {m === 'now' ? 'Hari ini' : m === 'h1' ? 'H+1' : 'H+2'}
+                  </button>
+                ))}
+              </div>
             </header>
             <div className="map-card__canvas">
-              <JavaMap points={mapPoints} variant="detail" />
+              <JavaMap
+                items={mapItems}
+                variant="detail"
+                colorBy={mapMode}
+                selectedKode={selected?.kode_kabkota ?? null}
+                onSelect={setSelected}
+              />
             </div>
+            {selected && (
+              <div className="map-selected">
+                <div>
+                  <span className="mono map-selected__label">WILAYAH TERPILIH</span>
+                  <strong>{selected.nama_kabkota}</strong>
+                  <small>{selected.provinsi}</small>
+                </div>
+                <div className="map-selected__vals">
+                  <div>
+                    <small>Hari ini</small>
+                    <span className="mono">{formatAngka(selected.pm25_hari_ini)}</span>
+                    <em style={{ background: kategoriWarna(selected.kategori_hari_ini) }}>
+                      {selected.kategori_hari_ini}
+                    </em>
+                  </div>
+                  <div>
+                    <small>H+1</small>
+                    <span className="mono">{formatAngka(selected.pm25_h1)}</span>
+                    <em style={{ background: kategoriWarna(selected.kategori_h1) }}>
+                      {selected.kategori_h1 ?? '-'}
+                    </em>
+                  </div>
+                  <div>
+                    <small>H+2</small>
+                    <span className="mono">{formatAngka(selected.pm25_h2)}</span>
+                    <em style={{ background: kategoriWarna(selected.kategori_h2) }}>
+                      {selected.kategori_h2 ?? '-'}
+                    </em>
+                  </div>
+                </div>
+              </div>
+            )}
             <footer className="map-card__legend">
               {kategoriList.map((k) => (
                 <span key={k.nama_kategori}>
@@ -185,7 +231,7 @@ export function Dashboard() {
                   {k.nama_kategori}
                 </span>
               ))}
-              <span className="map-card__scope mono">Hanya wilayah Jawa</span>
+              <span className="map-card__scope mono">Klik kab/kota untuk detail</span>
             </footer>
           </article>
 

@@ -3,9 +3,8 @@ import {
   formatAngka,
   formatTanggal,
   useLandingData,
-  type EwsItem,
 } from '../hooks/useLandingData';
-import { JavaMap, type MapPoint } from '../components/JavaMap';
+import { JavaMap } from '../components/JavaMap';
 import {
   ContourBackdrop,
   IconActivity,
@@ -54,22 +53,10 @@ const FEATURES = [
   },
 ];
 
-function toMapPoints(items: EwsItem[]): MapPoint[] {
-  return items.slice(0, 4).map((it) => ({
-    id: it.kode_kabkota,
-    nama: it.nama_kabkota,
-    provinsi: it.provinsi,
-    kategori: it.kategori_h1,
-    value: it.pm25_h1,
-    lat: it.latitude,
-    lon: it.longitude,
-  }));
-}
-
 export function Landing() {
   const { overview, ews, isLive } = useLandingData();
 
-  const mapPoints = useMemo(() => toMapPoints(overview.top_h1), [overview.top_h1]);
+  const mapItems = useMemo(() => ews?.items ?? overview.top_h1, [ews, overview.top_h1]);
   const top = overview.top_h1[0];
 
   const avgH1 = useMemo(() => {
@@ -125,19 +112,17 @@ export function Landing() {
             <span className="hero-title__accent">Sebelum Risiko Memburuk</span>
           </h1>
           <p className="hero-lead">
-            Sistem peringatan dini PM2.5 dan risiko kebakaran lahan untuk 119 kabupaten/kota di
-            Pulau Jawa. Prediksi H+1 dan H+2 disiapkan setiap pagi pukul 06:00 WIB, sebelum Anda
-            memilih aktivitas di luar ruang.
+            Peringatan dini PM2.5 dan risiko kebakaran lahan untuk 119 kabupaten/kota di Pulau Jawa.
+            Prediksi H+1 dan H+2 siap setiap pukul 06:00 WIB.
           </p>
 
           <div className="hero-visual">
-            <ContourBackdrop className="hero-contour" />
             <div className="hero-map-stage">
               <div className="hero-map-topline">
                 <span className="mono">PULAU JAWA · 6 PROVINSI · 119 KAB/KOTA</span>
                 <span className="mono">105.0°–114.8° BT</span>
               </div>
-              <JavaMap points={mapPoints} variant="hero" />
+              <JavaMap items={mapItems} variant="hero" />
               <div className="hero-map-legend" aria-label="Legenda kategori kualitas udara">
                 {kategoriList.map((k) => (
                   <span key={k.nama_kategori}>
@@ -305,7 +290,7 @@ export function Landing() {
             </header>
             <div className="map-card__canvas">
               <ContourBackdrop className="map-card__contour" />
-              <JavaMap points={mapPoints} variant="detail" />
+              <JavaMap items={mapItems} variant="detail" />
             </div>
             <footer className="map-card__legend">
               {kategoriList.map((k) => (

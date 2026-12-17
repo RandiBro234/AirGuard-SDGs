@@ -108,4 +108,9 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Data (`useLandingData.ts`):** tambah `tren` dengan fallback dan fetch `/api/tren?provinsi=Jawa%20Timur&days=30`; tombol "Buka Dashboard" mengarah ke `/dashboard`.
 - **Verifikasi:** `npm run build` lulus; render dicek desktop 1440 (landing & dashboard) dan mobile 560.
 
+### 10. Peta Choropleth Kabupaten/Kota + Hero Full-Width
+- **Peta (`frontend/src/components/JavaMap.tsx`):** diganti dari ilustrasi provinsi menjadi choropleth 119 kabupaten/kota (GeoJSON di `frontend/public/jawa-kabkota.json`, dimuat lazy via `fetch` + cache), latar laut + grid koordinat + label laut/provinsi + skala + arah utara, kode EWS dinormalisasi (`Number(kode)`) agar `32.1` cocok dengan `32.10`.
+- **Hero (`frontend/src/pages/Landing.tsx`, `styles.css`):** shell jadi full-bleed 100% (bukan kartu 1320px), peta lebar penuh, kontur dekoratif dihapus, tinggi peta adaptif agar landing satu layar tanpa hero terpotong.
+- **Dashboard:** tab horizon Hari ini/H+1/H+2 di panel peta + klik wilayah untuk detail; legenda dan tipografi chip dipertegas.
+
 **Status saat ini:** Backend (Slice 1c, 2, 3) lengkap dan berjalan. Landing page + halaman Dashboard terpisah selesai. Siap lanjut peta hotspot interaktif 2 level atau **Slice 4** (Hybrid Chatbot RAG).

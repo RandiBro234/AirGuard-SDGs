@@ -1,0 +1,559 @@
+# DESIGN_WEBSITE.md — AirGuard SDGs v2
+
+**Status:** spesifikasi final untuk implementasi ulang frontend (v1.1)  
+**Untuk:** agent baru yang belum tahu proyek ini — baca dokumen ini + `PRD.md`, lalu bisa langsung membangun frontend  
+**Cakupan:** Landing Page publik + Dashboard operator/peneliti, Pulau Jawa (6 provinsi · 119 kabupaten/kota)  
+**Stack terkunci:** React 19 + TypeScript + Vite 6, CSS custom properties (tanpa Tailwind/UI kit), SVG peta & chart buatan sendiri
+
+---
+
+## 0. Brief Singkat untuk Agent Baru
+
+### 0.1 Apa yang dibangun
+Dua permukaan dalam satu aplikasi frontend:
+
+1. **Landing page (`/`)** — halaman publik satu scroll, 5 seksi full-viewport + footer, navbar sticky yang scroll ke seksi di halaman yang sama (bukan pindah halaman):
+   `Ringkasan · Fitur · Dampak · Cara Kerja · Notifikasi`, plus tombol `Buka Dashboard`.
+2. **Dashboard (`/dashboard`)** — ruang kerja operator/peneliti dengan **5 tab penuh**:
+   `Peta · Analisis · Proyeksi · Evaluasi Model · Semua Wilayah`.
+3. **Desain chatbot Hybrid RAG** — mock di landing (fitur ke-6 berstatus `RANCANGAN`) dan rancangan drawer di dashboard yang hanya aktif jika flag/API tersedia.
+
+### 0.2 Kunci keputusan (jangan diubah tanpa persetujuan)
+- **5 tab dashboard penuh** (bukan 3 tab).
+- **6 kartu fitur di landing**: 5 `AKTIF` + 1 `RANCANGAN` (Asisten Tanya AirGuard).
+- **Landing dan dashboard terpisah** (`/` vs `/dashboard`), berbagi token visual yang sama.
+- **Navbar landing = scroll dalam halaman** ke seksi `#beranda`, `#fitur`, `#sdg`, `#cara-kerja`, `#telegram`.
+- **Tema:** permukaan putih, border hairline `#e0e7e5`/`#e1e8e6`, bayangan halus, teal `#0f5c5c`, alert vermilion `#c43d1e`. Bukan neo-brutalis.
+- **Tanpa dependency UI tambahan.** Hanya `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `typescript`, `@types/react`, `@types/react-dom`.
+- **Tanpa kata "hotspot" di UI.** **Tanpa klaim medis.**
+- **Kategori risiko = 5 ambang BMKG/ISPU** (bukan 3 kelas). Classifier 3 kelas hanya pendukung.
+- **Data nyata dari API**; jika API gagal, landing memakai fallback berlabel `Pratinjau data`, dashboard menampilkan pesan gagal per kartu.
+
+### 0.3 Aset yang sudah disediakan (wajib dipakai, jangan dibuat ulang)
+| File | Isi | Pemakaian |
+|---|---|---|
+| `frontend/public/jawa-kabkota.json` | GeoJSON FeatureCollection 119 kab/kota; `properties: { kode, nama }` (kode format `33.19`) | Poligon choropleth peta |
+| `frontend/src/assets/jawa-provinsi.json` | GeoJSON FeatureCollection 6 provinsi; `properties: { kode, nama }` | Outline batas provinsi |
+| `frontend/public/jawa-satelit-102.jpg` | Citra satelit Pulau Jawa, bbox `102.0–117.5 BT`, `-11.2–-3.6 LS` | Basemap satelit tab Peta |
+
+Catatan: jika source frontend lain masih ada di repo, anggap belum ada — bangun ulang dari nol dan hanya pertahankan 3 aset di atas.
+
+### 0.4 Backend yang sudah berjalan (jangan diubah untuk pekerjaan frontend)
+- API FastAPI: `http://127.0.0.1:8000` (prefix semua endpoint `/api`).
+- PostgreSQL di `localhost:5435`, database `airguard`.
+- `/api/health` → `{ "status": "ok", "database": "connected" }`.
+- CORS sudah diatur di `backend/main.py`.
+- Frontend memakai base URL dari `import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'`.
+
+### 0.5 Perintah kerja
+```powershell
+# dari root repo
+cd frontend
+npm install
+npm run dev        # Vite di http://127.0.0.1:5173
+npx tsc --noEmit   # cek tipe
+npx vite build     # build produksi
+```
+- `frontend/vite.config.ts`: `server: { port: 5173, host: '127.0.0.1' }`.
+- Routing cukup berbasis `window.location.pathname` (`/` → Landing, `/dashboard` → Dashboard). Tanpa react-router.
+
+### 0.6 File yang diharapkan
+```text
+frontend/
+  index.html                      # font preconnect + Google Fonts
+  package.json
+  tsconfig.json                   # strict, jsx react-jsx, resolveJsonModule
+  vite.config.ts
+  public/
+    jawa-kabkota.json
+    jawa-satelit-102.jpg
+  src/
+    main.tsx
+    App.tsx                       # route / vs /dashboard
+    vite-env.d.ts
+    styles.css                    # seluruh token + komponen + responsive
+    assets/jawa-provinsi.json
+    hooks/useLandingData.ts       # tipe, fetch API, fallback, formatter, warna kategori
+    components/
+      JavaMap.tsx                 # peta SVG interaktif
+      TrendChart.tsx              # grafik tren analitik
+      Marks.tsx                   # ikon SVG + dekorasi
+    pages/
+      Landing.tsx
+      Dashboard.tsx
+```
+Nama internal boleh berbeda selama perilaku, tampilan, dan kontrak data sesuai dokumen ini.
+
+---
+
+## 1. Prinsip Desain
+
+1. **Data jadi hero, bukan dekorasi.** Angka PM2.5, peta, dan status wilayah memegang area terbesar. Ikon dan ornamen hanya pendukung.
+2. **Dua permukaan, satu bahasa visual.**
+   - **Landing** = publik, naratif, scroll per seksi, menjelaskan *apa, kenapa, bagaimana*.
+   - **Dashboard** = alat kerja, padat, 5 tab, menjelaskan *di mana, seberapa, seberapa yakin*.
+   - Keduanya berbagi token warna, tipografi, radius, dan bayangan yang sama.
+3. **Hairline editorial.** Permukaan putih, garis 1 px `#e0e7e5`, bayangan sangat halus. Bukan neo-brutalis (tanpa border hitam tebal, tanpa offset shadow).
+4. **Jujur soal ketidakpastian.** Setiap angka prediksi punya konteks: horizon (H+1/H+2), ambang BMKG/ISPU, sumber Open-Meteo (grid CAMS ~40 km), dan disclaimer bukan klaim medis.
+5. **Aksesibel tanpa mode khusus.** Kontras teks AA, fokus terlihat, status tidak hanya lewat warna, peta punya padanan tabel.
+6. **Ringan.** Tanpa dependencies UI tambahan, tanpa font lebih dari dua keluarga, grafik SVG inline.
+
+---
+
+## 2. Bahasa & Nada
+
+- Bahasa Indonesia baku, ringkas, operasional. Hindari hiperbola dan klaim medis.
+- Istilah baku di seluruh UI:
+  - **Kategori risiko:** `Baik`, `Sedang`, `Tidak Sehat`, `Sangat Tidak Sehat`, `Berbahaya` (5 tingkat BMKG/ISPU).
+  - **Horizon:** `Aktual` (hari ini, H+0), `Besok` (H+1), `Lusa` (H+2). Tag teknis memakai `H+1`/`H+2`.
+  - **Wilayah:** `kabupaten/kota`, `Pulau Jawa · 6 provinsi · 119 kabupaten/kota`.
+  - **Ambang alert:** `> 55,4 µg/m³` (= mulai kategori Tidak Sehat).
+- **Dilarang muncul di UI:** kata "hotspot", klaim medis/diagnosis, "AI memprediksi dengan pasti", angka tanpa periode data, emoji dekoratif.
+- **Badge kejujuran data:**
+  - API hidup → `Data live`
+  - Fallback/pratinjau → `Pratinjau data`
+  - Data tertinggal dari hari ini → tampilkan tanggal data eksplisit dan label `Data per <tanggal>` (bukan pura-pura live). Di dashboard, jika `tanggal_h1 < hari ini`, tampilkan pill status `DATA TERTUNDA · <tanggal>` + banner tipis.
+
+---
+
+## 3. Token Warna
+
+### 3.1 Permukaan & tinta
+
+| Token | Nilai | Pemakaian |
+|---|---|---|
+| `--bg` | `#edf1ef` | Latar halaman dashboard & landing (seksi selang-seling) |
+| `--surface` | `#ffffff` | Kartu, topbar, panel detail, seksi putih |
+| `--surface-soft` | `#f7faf9` | Kartu sekunder, isi mock chat, track bar |
+| `--ink` | `#102028` | Teks utama, angka |
+| `--muted` | `#5c6d72` | Teks sekunder, deskripsi |
+| `--faint` | `#7a898d` | Label mikro, metadata, catatan |
+| `--line` | `#e0e7e5` | Border hairline kartu/panel |
+| `--line-soft` | `#edf1ef` | Pemisah baris dalam kartu |
+| `--line-strong` | `#dbe4e2` | Border input, kontrol |
+| `--dark` | `#0d2b2d` | Panel CTA Telegram, kartu gelap |
+| `--teal` | `#0f5c5c` | Aksi utama, tag, garis aktif, tautan |
+| `--teal-deep` | `#0a4444` | Hover aksi utama |
+| `--teal-soft` | `#e7f2f0` | Latar ikon/badge netral |
+| `--alert` | `#c43d1e` | Peringatan, ambang alert, delta naik |
+| `--alert-soft` | `#fff7f4` | Latar kartu waspada, border `#f2d6ca` |
+| `--ok` | `#1f9d6b` | Titik live, delta turun (`#1b7a58`) |
+
+### 3.2 Palet kategori risiko (5 tingkat) — satu sumber warna
+
+| Kategori | Rentang (µg/m³) | Warna isi peta | Warna teks chip |
+|---|---|---|---|
+| Baik | 0 – 15,5 | `#3aa873` | `#1c6b46` |
+| Sedang | 15,6 – 55,4 | `#3f90c6` | `#1f5e86` |
+| Tidak Sehat | 55,5 – 150,4 | `#e8a52f` | `#8a5a08` |
+| Sangat Tidak Sehat | 150,5 – 250,4 | `#d24c3b` | `#9a2c1f` |
+| Berbahaya | > 250,4 | `#8258b3` | `#5a3784` |
+
+Aturan pemakaian:
+- **Peta:** isi opak (0,92 di basemap kertas; 0,68 di atas citra satelit) + garis batas putih tipis. Wilayah tanpa data = `#d7dedb`.
+- **Chip/label kategori:** latar = warna kategori pada opasitas ~14%, teks = varian gelap di atas, titik bulat warna kategori. Jangan menaruh teks putih di atas warna kategori (kontras gagal).
+- **Chart:** garis kategori memakai warna isi; pita ketidakpastian memakai teal/alert transparan, bukan warna kategori.
+- Warna tidak boleh jadi satu-satunya pembeda — selalu ada teks kategori.
+- Warna dari API (`warna_h1`, `warna_h2`, `warna_hex`) **tidak dipakai langsung**; UI memetakan `nama_kategori` ke palet ini.
+
+### 3.3 Warna khusus peta
+- Basemap kertas (non-satelit): laut `#d9e5e3`, garis pantai `#0b2f36`, garis grid `#0b2f36` 14%, label laut/provinsi `rgba(15,28,36,0.62)` dengan halo `rgba(251,250,245,0.78)`.
+- Basemap satelit: latar `#0c2130` → `#14313f`, outline provinsi putih 55%, garis kab/kota putih 72% (aktif: putih penuh, tebal 2,4).
+
+---
+
+## 4. Tipografi
+
+| Peran | Font | Ukuran | Berat | Catatan |
+|---|---|---|---|---|
+| Hero title | Plus Jakarta Sans | `clamp(2.2rem, min(4.6vw, 7.4vh), 4.6rem)` | 700 | line-height 1.02, tracking −0.045em |
+| Section title | Plus Jakarta Sans | `clamp(1.8rem, 3vw, 2.6rem)` | 700 | line-height 1.1, tracking −0.035em |
+| Judul kartu | Plus Jakarta Sans | 17–18 px | 700 | tracking −0.02em |
+| Body | Plus Jakarta Sans | 13–15 px | 400–500 | line-height 1.55–1.65 |
+| Lead | Plus Jakarta Sans | 14–15 px | 400 | `--muted`, max-width 420–480 px |
+| Eyebrow/tag | IBM Plex Mono | 9–10 px | 600 | uppercase, tracking 0.1em, `--teal` |
+| Angka metrik | IBM Plex Mono | 28–34 px | 600 | `tabular-nums`, tracking −0.04em |
+| Label tabel | IBM Plex Mono | 9 px | 600 | uppercase, tracking 0.07em |
+| Sumbu grafik | IBM Plex Mono | 9 px | 400 | `--faint` |
+
+Aturan:
+- Semua angka dinamis (PM2.5, persen, tanggal, jumlah) memakai kelas `.mono` + `font-variant-numeric: tabular-nums`.
+- Format angka: `toLocaleString('id-ID')`; 1 desimal untuk PM2.5; 0 desimal untuk ringkasan/peringkat; koma desimal.
+- Format tanggal: `20 Des 2026` (pendek) dan `20 Desember 2026` (panjang). Sumbu grafik: `20 Des`.
+- Muat font via preconnect Google Fonts: `Plus Jakarta Sans` (400–800) + `IBM Plex Mono` (400–600).
+
+---
+
+## 5. Tata Letak, Spasi, Bentuk
+
+- **Grid:** 12 kolom konseptual; gap utama 16 px; gap rapat 10–14 px.
+- **Container:** `min(1360px, calc(100% - 48px))` untuk landing dan dashboard lebar; topbar dashboard `min(1440px, calc(100% - 48px))`; mobile `calc(100% - 28px)`.
+- **Skala spasi:** 4 → 8 → 12 → 16 → 22 → 28 → 36 → 56 → 84 px.
+- **Seksi landing:** padding vertikal 84 px desktop / 56 px mobile; tiap seksi `min-height: calc(100svh - 68px)`.
+- **Radius:** chip/pill 999 px; tombol pill 999 px; kartu 16–18 px; kartu besar/panel 20–22 px; input 999 px; sel kalender 8 px.
+- **Border:** selalu 1 px `--line`; aksen kiri 3 px hanya untuk panel intisari dan catatan.
+- **Bayangan:**
+  - Kartu diam: `0 1px 2px rgba(16,32,40,.03)`
+  - Kartu hover: `0 12px 28px rgba(16,32,40,.08)`
+  - Panel mengambang di peta: `0 16px 40px rgba(3,17,24,.22)`
+- **Ikon:** SVG stroke 1.6, ukuran 18 px (14–16 px di dalam tombol/chip), warna `currentColor`.
+
+---
+
+## 6. Komponen Inti
+
+### 6.1 Tombol `.btn`
+- Varian: `solid` (teal), `ghost` (putih + border), `light` (putih di atas gelap), `ghost-light` (outline putih di atas gelap).
+- Ukuran: `sm` (10×16 px, 12,5 px), default (12×22 px, 13,5 px), `lg` (15×28 px, 14,5 px).
+- State: hover ganti latar; `:focus-visible` outline 2 px `--teal` offset 2 px; disabled opasitas 0,5.
+
+### 6.2 Navbar Landing
+- Sticky top 0, tinggi 68 px, latar putih 96% + blur 8 px, border bawah hairline.
+- Grid 3 kolom: brand kiri · link tengah · tombol `Buka Dashboard` kanan.
+- Link: `Ringkasan` (`#beranda`) · `Fitur` (`#fitur`) · `Dampak` (`#sdg`) · `Cara Kerja` (`#cara-kerja`) · `Notifikasi` (`#telegram`).
+- Perilaku: klik link = `scrollIntoView({ behavior: 'smooth', block: 'start' })` ke seksi ber-id, `preventDefault`, set link aktif (underline 2 px teal). Bukan navigasi ke halaman lain.
+- Setiap seksi `scroll-margin-top: 68px`; target mendarat tepat di bawah navbar.
+- **Mobile (<760 px):** navbar jadi 2 baris (brand + tombol, lalu link scroll horizontal); tinggi ±94 px; `scroll-margin-top: 104px`.
+- Klik `Buka Dashboard` → `/dashboard`.
+
+### 6.3 Tab/pill horizon `.map-tabs`
+- Kontainer pill `#f1f5f4`, border hairline, padding 4 px.
+- Item aktif: latar putih, teks `--ink`, shadow tipis.
+- Di peta satelit: kontrol horizon mengambang berbentuk pill putih, dua baris teks (`BESOK` + tanggal mono).
+
+### 6.4 Kartu statistik `.dash-stat`
+- Label mono uppercase, angka 28–34 px mono, keterangan kecil.
+- Varian alert: latar `--alert-soft`, border `#f2d6ca`, angka `--alert`.
+- Varian delta: naik = `--alert`, turun = `#1b7a58`, pakai tanda `+`/`−`.
+
+### 6.5 Kartu `.dash-card`
+- Putih, hairline, radius 18 px, padding 24×26 px (18×14 px mobile).
+- Header: eyebrow mono + judul 18 px + slot kanan (total/aksi).
+- State: loading → teks `Memuat …`; error → `… gagal dimuat.`; kosong → `Belum ada data …`.
+
+### 6.6 Tabel `.ews-table`
+- Header mono uppercase `--faint`, border bawah `#dbe4e2`.
+- Sel 11×14 px, border baris `#eff3f2`, hover baris `#f7faf9`.
+- Chip kategori di dalam sel: lihat 3.2. Kolom angka rata kanan memakai tabular-nums.
+- Mobile: tabel di dalam `.table-scroll` (overflow-x otomatis), bukan dipecah jadi kartu.
+
+### 6.7 Panel detail peta `.map-detail`
+- Mengambang kanan atas di atas peta, lebar `min(300px, calc(100% - 48px))`.
+- Isi: label horizon+tanggal, nama wilayah, provinsi, angka besar + chip kategori, rentang ambang, rekomendasi, metadata (angin, penduduk, klaster), baris 3 horizon.
+- Tombol tutup bulat 26 px. Klik peta kosong = tutup panel.
+
+### 6.8 Kontrol peta `.jawa-map__controls`
+- Tumpukan tombol 42×42 px: `+`, `−`, `⟲` (reset muncul hanya saat peta digeser/di-zoom).
+- Peta interaktif: drag, wheel zoom, pinch via pointer events; klik wilayah memilih; gerakan >4 px dianggap drag.
+- **Wajib:** `setPointerCapture` baru dipanggil setelah gerakan melewati ambang >4 px, agar klik kab/kota tetap kena ke `<path>`; `onClick` pada path memanggil `e.stopPropagation()` dan diabaikan jika sedang drag.
+
+### 6.9 Chip status `.tag`
+- `tag`: latar `--teal-soft`, teks `--teal` (`AKTIF`).
+- `tag--soon`: latar `#f1f3f2`, teks `#6c7c80` (`RANCANGAN`).
+- Selalu berpasangan dengan teks status, bukan hanya warna.
+
+### 6.10 Mock chat
+- Bubble pengguna di kanan (teal), bubble bot di kiri (putih di atas gelap; putih ber-border di atas terang).
+- Dipakai di landing: contoh notifikasi Telegram dan contoh jawaban Hybrid RAG.
+
+---
+
+## 7. Landing Page
+
+Satu halaman, 5 seksi + footer. Navigasi hanya scroll di dalam halaman. Tiap seksi minimal satu viewport di bawah navbar; saat diklik, hanya seksi itu yang memenuhi layar (seksi berikutnya tidak mengintip).
+
+### 7.1 Hero — `#beranda` ("Ringkasan")
+Editorial terpusat dengan satu fokus (tanpa border kiri merah, tanpa gradien latar, tanpa kartu pembungkus peta, tanpa overlay di atas peta). Latar putih `--surface`, border bawah hairline, `min-height: calc(100svh - 68px)`, `padding-block: clamp(56px, 8vh, 88px)`.
+- **Blok narasi terpusat (`max-width: 720px; margin-inline: auto; text-align: center`):**
+  - Baris status (teks mono uppercase kecil tanpa pill/border): `Data live · Pulau Jawa · 6 provinsi · 119 kab/kota` (fallback: `Pratinjau data · …`, stale: `Data per <tanggal> · …`).
+  - Judul `<h1>`: `Prediksi PM2.5 untuk 119 kabupaten/kota.` (Plus Jakarta Sans 600, `clamp(2.4rem, 4.2vw, 3.6rem)`, line-height 1.08, tracking `-0.04em`, tanpa aksen merah).
+  - Lead 1 kalimat: `Peringatan dini H+1 dan H+2 untuk Pulau Jawa, diperbarui pukul 06:00 WIB dengan ambang BMKG/ISPU.` (`15 px`, `--muted`, `max-width: 440px`).
+  - Aksi: `Buka peta wilayah` (solid teal, ke `/dashboard`) + `Cara kerja` (ghost, scroll ke `#cara-kerja`), gap `10 px`.
+  - Strip info tipis satu baris (tanpa border atas-bawah, dipisah `·`): `Rata-rata H+1 <nilai> µg/m³ · <jumlah> wilayah waspada H+1 · Data per <tanggal>` (warna `--alert` hanya pada angka waspada bila `> 0`; di mobile menjadi 1 kolom rata tengah).
+  - Catatan kecil (`12 px --faint`): `Estimasi model, bukan klaim medis. Data Open-Meteo grid atmosfer (~40 km).`
+- **Peta & ringkasan di bawah narasi (`margin-top: 40px`):**
+  - Header 1 baris: judul horizon (`Aktual · Hari Ini` / `Besok · H+1` / `Lusa · H+2`) + tanggal mono + kontrol `.map-tabs` (`Aktual` / `Besok · H+1` / `Lusa · H+2`).
+  - Peta choropleth 119 kab/kota (`JavaMap mode="paper"`) lebar penuh container tanpa border/radius/shadow pembungkus.
+  - Legenda rata kiri di bawah peta (`10 px` mono, tanpa latar kartu): 5 titik warna kategori BMKG/ISPU + jumlah wilayah sesuai horizon + `AMBANG 55,4 µg/m³`.
+  - Top 3 wilayah tertinggi di bawah legenda dalam 3 kolom teks ringkas (nomor `01–03`, nama singkat, nilai + `CategoryChip`), ikut berubah sesuai horizon.
+- Data: `/api/overview`, `/api/ews?horizon=1`. Fallback: data pratinjau + label `Pratinjau data`.
+
+### 7.2 Fitur — `#fitur`
+- Judul: `Satu platform, dari prediksi sampai tindakan.` + lead: `Setiap fitur menjawab pertanyaan berbeda: apa kondisi sekarang, apa yang mungkin terjadi besok, seberapa andal modelnya, dan harus berbuat apa.`
+- Grid 3×2 kartu (2 kolom di ≤1100 px, 1 kolom di ≤760 px). Tiap kartu: nomor mono (`01`–`06`), ikon soft-teal, judul + tag status, deskripsi 1–2 kalimat, tautan aksi dengan panah.
+- Daftar kartu (wajib 6):
+
+| No | Judul | Status | Aksi | Deskripsi inti |
+|---|---|---|---|---|
+| 01 | Peringatan Dini H+1 & H+2 | `AKTIF` | `/dashboard` | Angka & kategori risiko PM2.5 dua hari ke depan untuk 119 kab/kota, diperbarui 06:00 WIB |
+| 02 | Peta Risiko PM2.5 | `AKTIF` | `/dashboard` | Peta choropleth 119 kab/kota di atas citra satelit, bisa digeser/diperbesar, klik wilayah untuk detail |
+| 03 | Proyeksi Musiman | `AKTIF` | `/dashboard#proyeksi` | Pola bulanan, kalender risiko, proyeksi 30 hari untuk perencanaan jangka menengah |
+| 04 | Evaluasi Model Terbuka | `AKTIF` | `/dashboard#evaluasi` | MAE, RMSE, R², skill vs persistence, confusion matrix, feature importance untuk dua horizon |
+| 05 | Notifikasi Telegram GPS | `AKTIF` | scroll `#telegram` | Bagikan lokasi, bot mencocokkan kab/kota terdekat dan mengirim laporan personal tiap pagi |
+| 06 | Asisten Tanya AirGuard | `RANCANGAN` | scroll `#telegram` | Chatbot hybrid: pertanyaan wilayah dari database, pertanyaan konsep dari dokumen dengan sitasi |
+
+- Tidak ada kartu yang menjual fitur belum ada tanpa label `RANCANGAN`.
+
+### 7.3 Dampak — `#sdg`
+- Latar putih, border atas-bawah hairline, judul tengah: `Tiga tujuan global, satu layar untuk Pulau Jawa.` eyebrow `Dampak yang bisa diukur`.
+- 3 kartu SDG: SDG 03 Kesehatan (`Kesehatan yang lebih terlindungi`, meta `159,3 jt` penduduk tercakup), SDG 11 Kota Berkelanjutan (`Kota yang lebih berkelanjutan`, meta `119` kab/kota · 6 provinsi), SDG 13 Aksi Iklim (`Aksi iklim yang lebih cepat`, meta `1.596` hari observasi historis). Angka diambil dari `/api/overview`.
+- Strip 4 statistik: `119` Kabupaten/Kota · `6` Provinsi Pulau Jawa · `4` Model LightGBM · `06:00 WIB` Pembaruan Harian.
+
+### 7.4 Cara Kerja — `#cara-kerja`
+- Judul: `Dari satelit ke ponsel Anda dalam empat langkah.` + lead: rangkaian otomatis tiap 06:00 WIB, disimpan di PostgreSQL Star Schema.
+- 4 kartu langkah bernomor:
+  1. `01` Data Open-Meteo — polutan & cuaca harian 119 titik, agregasi per jam, inkremental — tag `GRID CAMS ~40 KM`
+  2. `02` Fitur per Wilayah — lag 1/2/3/7/14 & rolling 3/7/14 per kab/kota tanpa data masa depan — tag `TANPA LEAKAGE`
+  3. `03` 4 Model LightGBM — dua regressor (H+1, H+2) + dua classifier pendukung kategori — tag `REGRESI + KLASIFIKASI`
+  4. `04` Alert Telegram — GPS dicocokkan ke kab/kota terdekat, ringkasan & peringatan dikirim — tag `AMBANG 55,4 µg/M³`
+- Catatan bawah (aksen kiri teal): kategori risiko memakai 5 ambang BMKG/ISPU yang dipetakan dari prediksi regresi; bukan diagnosis medis.
+
+### 7.5 Notifikasi — `#telegram`
+Muatan harus muat dalam satu viewport (target tinggi total konten ≤ ±790 px di layar 900 px). Jika lebih, padatkan padding/ukuran mock sebelum menambah tinggi seksi.
+- **Kartu gelap Telegram** (`#0d2b2d`, radius 22 px, 2 kolom):
+  - Kiri: eyebrow `Notifikasi Telegram · @airguard_jawa_ews_bot`, judul `Aktifkan notifikasi wilayah Anda.`, lead berisi `/start`, tombol `Mulai di Telegram` (`https://t.me/airguard_jawa_ews_bot`, target blank) + `Lihat dashboard`, daftar 3 langkah: `/start` buka menu & tombol lokasi · `GPS` cocok otomatis ke kab/kota terdekat · `/cek` cek ulang · `/berhenti` nonaktifkan.
+  - Kanan mock chat: bubble user `Mengirim lokasi saya…`, bubble bot: `Lokasi tersimpan: <wilayah>` + `<provinsi> · notifikasi harian aktif`, 3 sel angka (Hari ini / Besok H+1 / Lusa H+2), em `rekomendasi_h1`.
+- **Kartu RAG (desain saja):** eyebrow `Rancangan · Asisten Tanya AirGuard`, judul `Tanya angka, atau tanya konsep.`, penjelasan hybrid, tag `Desain UI · belum aktif`, mock percakapan 2 putaran (lihat §8.6).
+
+### 7.6 Footer
+- 4 kolom: brand + `Peringatan dini kualitas udara untuk Pulau Jawa. Bukan klaim medis.` + `Pulau Jawa · 6 provinsi · 119 kabupaten/kota`; PLATFORM (link seksi + Dashboard); DATA (Open-Meteo, Grid CAMS ~40 km, Ambang BMKG/ISPU, 4 Model LightGBM); SDG 3/11/13.
+- Baris bawah: `Data PM2.5: Open-Meteo (model) · Kategori: BMKG/ISPU · Bukan klaim medis.` + `© 2026 AirGuard SDGs`.
+
+---
+
+## 8. Dashboard
+
+Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke `/`), 5 tab, pill status `DATA LIVE · <TANGGAL>` (atau `PRATINJAU`/`DATA TERTUNDA`), tautan `Telegram`. Tab aktif memakai underline teal dan disimpan di URL hash (`#analisis`, `#proyeksi`, `#evaluasi`, `#wilayah`; tanpa hash = Peta).
+
+### 8.1 Tab 1 — Peta
+- Peta satelit layar penuh (`calc(100svh - 68px)`, min-height 560 px), citra `jawa-satelit-102.jpg` (bbox `102.0–117.5 BT`, `-11.2–-3.6 LS`) + poligon 119 kab/kota.
+- Proyeksi peta (basemap kertas): linear lon/lat pada bbox `105.0–114.8 BT`, `-8.9–-5.62 LS`, padding 10, lebar viewBox 1000; skala lat dikali `cos(7.3°)`. Basemap satelit memakai bbox citra dan mode "cover" (penuhi kanvas, tetap bisa digeser di dalam citra).
+- Elemen mengambang:
+  - Kiri atas: kontrol horizon `AKTUAL` / `BESOK` / `LUSA` + tanggal.
+  - Kanan atas: tombol `Tampilkan Top 5` / `Sembunyikan Top 5`.
+  - Kanan bawah: kontrol zoom `+ − ⟲`.
+  - Kiri bawah: panel Top 5 + legenda 5 kategori + jumlah per kategori (dari `/api/overview`).
+  - Bawah tengah: disclaimer `Data PM2.5: Open-Meteo (model grid CAMS ~40 km). Kategori: BMKG/ISPU. Bukan klaim medis.`
+  - Kanan atas (jika wilayah dipilih): panel detail wilayah.
+- Interaksi: drag geser, wheel zoom (abaikan `ctrlKey`), klik kab/kota → detail, klik laut/kosong → tutup, ganti horizon → reset pilihan. Deep link `?kode=33.19` atau state pilihan saat pindah dari tabel membuka detail wilayah.
+- Panel detail berisi: horizon+tanggal, `nama_kabkota`, `provinsi`, nilai µg/m³ + chip kategori, rentang ambang kategori, `rekomendasi_h1`/`rekomendasi_h2` (atau rekomendasi kategori untuk Aktual), `wind_speed_10m`, `penduduk`, `zona_klaster`, dan 3 baris Aktual/H+1/H+2 dengan nilai + chip.
+- Mobile: horizon melebar penuh di atas; Top 5 jadi panel bawah; kontrol zoom pindah kanan atas di bawah horizon; disclaimer disembunyikan (tetap ada di catatan lain); detail mengambang penuh lebar.
+
+### 8.2 Tab 2 — Analisis
+- Header: eyebrow `ANALISIS PM2.5 · PULAU JAWA · 6 PROVINSI · 119 KAB/KOTA`, judul `Kondisi udara Pulau Jawa`, meta `DATA PER <tanggal> · H+1 <tanggal> · H+2 <tanggal> · 06:00 WIB`, pill horizon.
+- 4 kartu KPI: Rata-rata hari ini · Prediksi H+1 (+delta % vs hari ini) · Wilayah waspada H+1 (jumlah > 55,4) · Prediksi H+2 (+jumlah Tidak Sehat).
+- Panel intisari 1 paragraf naratif yang dihitung dari data: rata-rata horizon terpilih, jumlah `Tidak Sehat`, provinsi dengan rata-rata tertinggi.
+- Grid kartu:
+  - Grafik tren 30 hari (`/api/tren?days=30`): aktual (garis gelap), H+1 (teal putus), H+2 (abu titik), pita ketidakpastian H+1, garis ambang 55,4 + label, penanda `hari ini`.
+  - Komposisi risiko 5 kategori: bar distribusi + persentase dari 119.
+  - Urutan provinsi: bar rata-rata per provinsi (dihitung dari `ews.items`).
+  - 5 wilayah naik tercepat: `pm25_hari_ini → pm25_h1` + delta.
+- Data: `/api/tren?days=30`, `/api/ews?horizon=1`.
+
+### 8.3 Tab 3 — Proyeksi
+- Filter provinsi di header (`Semua provinsi` + `provinsi_list`).
+- Grafik seri harian 120 hari historis + proyeksi 30 hari (`seri_harian`: `aktual`, `proyeksi`, `batas_bawah/atas`) dengan pita simpangan dan garis ambang 55,4.
+- Klimatologi bulanan: 12 bar rata-rata historis (`klimatologi_bulanan`: `bulan`, `nama_bulan`, `rata_rata`, `std`), urut menurun, label nilai.
+- Kalender risiko: grid sel bulan-tahun (`kalender_risiko` 24 terakhir), angka berwarna menurut kategori, tooltip `nama_bulan tahun: nilai µg/m³`.
+- Panel rekomendasi: daftar `rekomendasi[]` + catatan bahwa proyeksi musiman = klimatologi historis, bukan prediksi harian model.
+- Data: `/api/proyeksi?provinsi=`.
+
+### 8.4 Tab 4 — Evaluasi Model
+- Header: eyebrow `EVALUASI MODEL · LIGHTGBM REGRESI H+1 & H+2`, judul `Transparansi kinerja model`, meta `SPLIT KRONOLOGIS · TRAIN 2022–2024 · VALIDASI 2025 · TEST 2026`.
+- 2 kartu metrik (H+1 dan H+2) dari `analitik.metrik[]`:
+  - Nilai: MAE, RMSE, R², Bias, Skill vs persistence, Akurasi kategori, Macro F1, Persistence MAE.
+  - Label confusion matrix: `CONFUSION MATRIX 5 KATEGORI (baris: aktual, kolom: prediksi)`; diagonal diberi tint teal; sel 0 ditampilkan `·`.
+  - Catatan: confusion matrix dihitung dari prediksi regresi yang dipetakan ke 5 ambang BMKG; classifier 3 kelas (Baik/Sedang/Tidak Sehat) adalah model pendukung, bukan sumber confusion matrix ini.
+- Feature importance top 10: bar horizontal (`fitur`, `importance`), skala relatif terhadap nilai terbesar.
+- Galat per provinsi (H+1, `galat_provinsi`): bar MAE urut terburuk + jumlah sampel.
+- Tabel episode polusi (`episode_polusi`): wilayah, provinsi, mulai, selesai, durasi, puncak, rata-rata, tombol `Riwayat` → buka strip 14 hari terakhir dari `/api/ews/{kode_kabkota}` (bar mini per hari berwarna kategori).
+- Opsional: panel korelasi (`korelasi[]`).
+- Data: `/api/analitik`, `/api/ews/{kode_kabkota}`.
+
+### 8.5 Tab 5 — Semua Wilayah
+- Toolbar: input cari nama, filter provinsi, pill urutan (`Aktual`/`Besok`/`Lusa`), jumlah wilayah terfilter, tombol `Ekspor CSV`.
+- Tabel 119 baris: `#`, Kabupaten/Kota, Provinsi, Hari ini, H+1, H+2 (nilai + chip kategori), aksi `Peta` (pindah ke tab Peta dengan wilayah terpilih).
+- Sort default: horizon terpilih menurun. Pencarian case-insensitive pada `nama_kabkota`.
+- Ekspor CSV: data terfilter/terurut, kolom `kode_kabkota, nama_kabkota, provinsi, pm25_hari_ini, kategori_hari_ini, pm25_h1, kategori_h1, pm25_h2, kategori_h2`; nama file `airguard_<horizon>_<tanggal_akhir>.csv`.
+
+### 8.6 Chatbot Hybrid RAG — Desain UI
+
+**Status:** belum aktif. Backend belum punya endpoint `/api/chat` dan `LLM_API_KEY` masih kosong. UI hanya berupa desain/mock + drawer yang dimatikan secara default.
+
+**A. Mock di landing (bagian dari seksi Notifikasi, wajib ada):**
+- Kartu putih 2 kolom: kiri eyebrow `Rancangan · Asisten Tanya AirGuard`, judul `Tanya angka, atau tanya konsep.`, lead:
+  `Hybrid chatbot: pertanyaan wilayah dijawab lewat query terparameterisasi ke database, pertanyaan konsep diambil dari dokumen resmi dengan sitasi. Angka selalu berasal dari database, bukan tebakan model bahasa.`
+  Tag `Desain UI · belum aktif`.
+- Kanan mock percakapan:
+  - Header: avatar spark + `AirGuard` + label `HYBRID RAG`.
+  - Putaran 1 — user: `Wilayah mana saja di Jawa Barat yang Tidak Sehat besok?`
+    Bot: badge rute `QUERY DATABASE · fact_prediksi_pm25`, jawaban `Ada 5 kabupaten/kota di Jawa Barat diprediksi Tidak Sehat besok (H+1). Tertinggi: Kabupaten Bekasi, Kabupaten Karawang, Kabupaten Bogor.` + chip `Bekasi · 71,2`, `Karawang · 68,4`, `Bogor · 62,8`.
+  - Putaran 2 — user: `Kenapa H+1 masih di atas 55,4?`
+    Bot: badge rute `RAG DOKUMEN · 2 sitasi`, jawaban `Pola musiman dan lag PM2.5 menjadi pendorong utama; ambang 55,4 masuk kategori Tidak Sehat menurut BMKG/ISPU.` + sitasi `[1] Metodologi Model · [2] Ambang BMKG/ISPU`.
+  - Baris input palsu: `Tanya wilayah atau konsep…` + tombol kirim bulat teal.
+- Semua elemen mock `aria-hidden="true"` dan tidak mengirim request.
+
+**B. Drawer di dashboard (siapkan komponen, default tersembunyi):**
+- Flag `VITE_CHAT_ENABLED` (default `false`). Jika `false`, tombol chat tidak dirender. Jika `true`, render tombol mengambang kanan bawah + drawer lebar `min(380px, 100vw)` yang mendorong/menimpa kanan.
+- Header drawer: avatar spark, `Tanya AirGuard`, subjudul `Hybrid RAG · angka dari database`, tombol tutup.
+- Isi:
+  - Daftar pesan (user kanan teal, bot kiri putih border).
+  - Tiap jawaban bot menampilkan badge rute: `QUERY DATABASE` (teal) atau `RAG DOKUMEN` (gelap) + daftar sitasi bernomor bila ada.
+  - Initial state: sapaan + 3 chip pertanyaan saran (contoh: `Wilayah mana yang Tidak Sehat besok?`, `Berapa PM2.5 di Kudus H+1?`, `Bagaimana ambang BMKG/ISPU?`).
+  - Loading: 3 titik/teks `Mengambil jawaban…`.
+  - Error (404/500/network): `Asisten belum aktif atau gagal menjawab. Coba lagi nanti.` tanpa memunculkan stack trace.
+- Kontrak API yang direncanakan (belum ada di backend; tandai jelas di kode sebagai proposed):
+  - `POST /api/chat` body `{ "message": string, "history"?: { "role": "user"|"assistant", "content": string }[] }`
+  - Response `{ "answer": string, "mode": "database"|"dokumen"|"hybrid", "sitasi": { "judul": string, "sumber": string }[] }`
+- Aturan keamanan UX: angka PM2.5 wajib berasal dari database (jangan tampilkan angka karangan); jangan beri diagnosis medis; jika pertanyaan di luar cakupan, jawab singkat dan arahkan ke fitur yang ada; tombol kirim nonaktif saat input kosong atau request berjalan.
+
+---
+
+## 9. Kontrak Data per Elemen UI
+
+| Endpoint | Dipakai di | Field kunci |
+|---|---|---|
+| `GET /api/health` | Indikator status | `status`, `database` |
+| `GET /api/overview` | Hero landing, KPI, distribusi | `total_wilayah`, `total_penduduk`, `tanggal_awal`, `tanggal_akhir`, `tanggal_h1`, `tanggal_h2`, `total_hari`, `total_observasi`, `distribusi_hari_ini/h1/h2` (dict nama kategori → jumlah), `top_h1` (EwsRow[]), `kategori_bmkg[]` (`nama_kategori`, `batas_bawah`, `batas_atas`, `rekomendasi_kesehatan`), `models[]` |
+| `GET /api/ews?horizon=1&provinsi=` | Peta, Analisis, tabel, ranking | `tanggal_observasi`, `tanggal_h1`, `tanggal_h2`, `provinsi_list[]`, `distribusi_*`, `items[]` |
+| `GET /api/ews/{kode_kabkota}` | Detail riwayat episode | `ringkasan` (EwsRow), `tanggal_observasi`, `tanggal_h1`, `tanggal_h2`, `batas_waspada` (15.5), `batas_bahaya` (55.4), `riwayat_harian[]` (`tanggal`, `pm25_aktual`, `pm25_pred_h1`, `pm25_pred_h2`, `pm25_ma7`, `kategori_aktual`) |
+| `GET /api/tren?days=30&provinsi=` | Grafik tren Analisis | `nama_wilayah`, `agregasi`, `batas_waspada`, `batas_bahaya`, `tanggal_observasi`, `titik[]` (`tanggal`, `aktual`, `pred_h1`, `pred_h2`, `band_bawah_h1`, `band_atas_h1`, `band_bawah_h2`, `band_atas_h2`, `kategori_aktual`, `kategori_h1`, `kategori_h2`, `musim`, `is_alert`) |
+| `GET /api/analitik` | Tab Evaluasi Model | `metrik[]` (lihat di bawah), `tren_aktual_vs_prediksi[]`, `galat_bulanan[]`, `galat_provinsi[]`, `feature_importance[]`, `korelasi[]`, `episode_polusi[]` |
+| `GET /api/proyeksi?provinsi=` | Tab Proyeksi | `provinsi`, `kode_kabkota`, `tanggal_awal_histori`, `tanggal_akhir_histori`, `batas_waspada`, `batas_bahaya`, `seri_harian[]` (`tanggal`, `aktual`, `proyeksi`, `batas_bawah`, `batas_atas`, `musim`), `kalender_risiko[]` (`tahun`, `bulan`, `nama_bulan`, `rata_rata`, `jumlah_hari`), `klimatologi_bulanan[]` (`bulan`, `nama_bulan`, `rata_rata`, `std`), `rekomendasi[]` |
+| `GET /api/geojson` | Cadangan peta/ekspor | FeatureCollection 119 fitur `{ properties: { kode, nama } }` |
+| `POST /api/pipeline/run?days_back=16&skip_scrape=false&send_telegram=true` | (tidak wajib di UI) | trigger pipeline manual |
+| `GET /api/telegram/logs?limit=20` | (opsional) | log notifikasi Telegram |
+
+**EwsRow (item):**
+`kode_kabkota`, `nama_kabkota`, `provinsi`, `tipe`, `latitude`, `longitude`, `penduduk`, `zona_klaster`, `pm25_hari_ini`, `kategori_hari_ini`, `warna_hari_ini` (abaikan), `wind_speed_10m`, `pm25_h1`, `kategori_h1`, `warna_h1` (abaikan), `kategori_cls_h1`, `proba_h1` (`{baik, sedang, tidak_sehat}`), `pm25_h2`, `kategori_h2`, `warna_h2` (abaikan), `kategori_cls_h2`, `proba_h2`, `rekomendasi_h1`, `rekomendasi_h2`.
+
+**Metrik (`analitik.metrik[]`):**
+`horizon_hari`, `jumlah_sampel`, `mae`, `rmse`, `r2`, `bias`, `persistence_mae`, `skill_vs_persistence` (rasio 0–1), `akurasi_kategori` (rasio 0–1), `macro_f1`, `labels` (5 kategori), `confusion_matrix` (5×5).
+
+**Item pendukung:**
+- `galat_provinsi[]`: `provinsi`, `horizon_hari`, `jumlah_sampel`, `mae`, `rmse`, `bias`.
+- `galat_bulanan[]`: `tahun`, `bulan`, `horizon_hari`, `jumlah_sampel`, `mae`, `rmse`, `bias`.
+- `feature_importance[]`: `fitur`, `importance`.
+- `korelasi[]`: `variabel`, `korelasi`, `jenis`.
+- `episode_polusi[]`: `kode_kabkota`, `nama_kabkota`, `provinsi`, `mulai`, `selesai`, `durasi_hari`, `puncak_pm25`, `rata_rata_pm25`.
+
+Aturan:
+- Semua endpoint mengembalikan JSON; tanggal format `YYYY-MM-DD`.
+- Status loading/error/kosong wajib punya tampilan teks, bukan spinner tanpa konteks.
+- Bila fetch gagal: landing memakai data fallback (struktur sama, nilai wajar) + label `Pratinjau data`; dashboard menampilkan pesan gagal per kartu.
+- Semua nilai persen/delta diformat di frontend (`id-ID`). `skill_vs_persistence` dan `akurasi_kategori` dikali 100 untuk ditampilkan sebagai persen.
+- `GET /api/analitik` bisa memakan ~3–4 detik; jangan anggap error sebelum timeout wajar (mis. 15 detik). Siapkan state loading yang jelas.
+- Peta kab/kota diambil dari aset lokal `jawa-kabkota.json`, bukan dari `/api/geojson`.
+
+---
+
+## 10. Gap yang Ditutup (vs Riset & Produk Sebelumnya)
+
+| Gap | Bukti lama | Penutup di desain baru |
+|---|---|---|
+| Dashboard statis, data tidak update | Streamlit + CSV berhenti di Oktober 2026 | Landing + dashboard membaca API Postgres; badge live/stale; pipeline 06:00 WIB |
+| Hanya klasifikasi 3 kelas | `airguard_model.joblib` (Baik/Sedang/Tidak Sehat) | Regresi kontinu H+1/H+2 → 5 kategori BMKG/ISPU; classifier 3 kelas jadi pendukung |
+| Ambang tidak sesuai BMKG | Batas 15 / 55 | Ambang resmi 15,5 / 55,4 / 150,4 / 250,4; label kategori konsisten di peta, tabel, chip |
+| Tidak ada transparansi model | Metrik tersembunyi di notebook | Tab Evaluasi Model: MAE/RMSE/R²/bias/skill vs persistence, confusion matrix, feature importance, galat provinsi, episode |
+| Tidak ada ketidakpastian prediksi | Satu angka point estimate | Pita ketidakpastian di grafik tren & proyeksi; skill vs persistence |
+| Tidak ada aksi warga | Hanya tampilan | Bot Telegram GPS: lokasi → kab/kota terdekat, alert >55,4, rekomendasi kesehatan |
+| Tidak ada sudut musiman | Analisis harian saja | Tab Proyeksi: klimatologi bulanan, kalender risiko, proyeksi 30 hari |
+| Tidak ada narasi SDG | Tidak ada | Seksi Dampak SDG 3/11/13 dengan angka nyata |
+| Produk kompetitor (IQAir/Nafas/hotspot.id) fokus kota besar | Granularitas terbatas | 119 kab/kota Jawa, ambang BMKG, H+1/H+2, terbuka tanpa login |
+| Chatbot belum ada | — | Desain mock di landing; drawer RAG di dashboard setelah `LLM_API_KEY` tersedia |
+| Layer hotspot belum ada | Kontrak data hotspot ML belum siap | Tidak dijanjikan di UI; slot layer disiapkan untuk fase berikutnya |
+
+---
+
+## 11. Aksesibilitas
+
+- Kontras teks utama `#102028` di atas putih `#ffffff` ≈ 15:1; teks sekunder `#5c6d72` ≈ 5,2:1; label kecil minimal `#6c7c80`.
+- Jangan pakai teks putih di atas warna kategori terang; pakai chip tint + teks gelap.
+- Fokus keyboard: `:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }` untuk semua tombol, link, tab, input, sel tabel.
+- Tab dashboard: `role="tablist"`, `role="tab"`, `aria-selected`; bisa dioperasikan dengan Enter/Spasi.
+- Peta: `role="img"` + `aria-label`; semua informasi peta tersedia di tab Semua Wilayah; tiap path punya `<title>` berisi nama + nilai + kategori.
+- Status live/waspada selalu punya teks, bukan hanya titik warna.
+- `prefers-reduced-motion: reduce` → matikan smooth scroll, pulse marker, dan transisi.
+- Target sentuh minimum 40×40 px di mobile.
+
+---
+
+## 12. Responsif
+
+| Breakpoint | Perilaku |
+|---|---|
+| ≥1100 px | Landing hero 2 kolom, fitur 3 kolom, SDG 3 kolom, langkah 4 kolom, KPI 4 kolom |
+| 900–1100 px | Fitur/SDG 2 kolom, langkah 2 kolom, KPI 2 kolom, grafik+peta detail 1 kolom, topbar dashboard 2 baris |
+| 760–900 px | Hero & CTA & RAG 1 kolom, tab dashboard scroll horizontal |
+| <760 px | Navbar landing 2 baris (tinggi ±94 px, scroll-margin 104 px), stats strip 2 kolom, semua grid 1 kolom, peta satelit `100svh - 104px`, Top 5 pindah ke bawah, kalender 4 kolom, tabel scroll horizontal |
+
+Aturan: tidak boleh ada overflow horizontal (`documentElement.scrollWidth <= innerWidth`) di 390 px maupun 1440 px.
+
+---
+
+## 13. Gerak & Transisi
+
+- Durasi 150–200 ms, easing `ease`; tanpa bounce/spring.
+- Hover kartu: border menguat + shadow naik; hover tombol: ganti latar.
+- Animasi pulse hanya pada penanda wilayah tertinggi di peta; mati saat reduced-motion.
+- Smooth scroll hanya untuk navigasi seksi landing.
+
+---
+
+## 14. Do / Don't
+
+**Do**
+- Pakai token CSS dari dokumen ini; jangan hardcode warna baru tanpa menambah token.
+- Selalu tampilkan tanggal data dan sumber di dekat angka prediksi.
+- Tampilkan ambang 55,4 µg/m³ di grafik dan legenda.
+- Bedakan `AKTIF` vs `RANCANGAN` untuk fitur yang belum jadi.
+- Ambil aset peta dari 3 file yang sudah disediakan.
+
+**Don't**
+- Tailwind, UI kit, icon library tambahan, font ketiga, react-router (routing cukup pathname).
+- Border hitam tebal, offset shadow, gradien mencolok, emoji dekoratif.
+- Kata "hotspot", klaim medis, `US_AQI` sebagai fitur, atau klaim data sensor langsung.
+- Menampilkan skor model tanpa konteks split kronologis dan baseline persistence.
+- Pura-pura data live saat API gagal atau tanggal data sudah lewat.
+- Menampilkan drawer RAG sebagai fitur aktif padahal backend chat belum ada.
+
+---
+
+## 15. Keputusan Terkunci
+
+1. **5 tab dashboard penuh:** Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah.
+2. **6 kartu fitur landing:** 5 `AKTIF`, 1 `RANCANGAN` (Asisten Tanya AirGuard).
+3. **Palet kategori tunggal:** `#3aa873`, `#3f90c6`, `#e8a52f`, `#d24c3b`, `#8258b3` (6.2/3.2), dipakai konsisten di peta, chip, legenda, grafik.
+4. **UX data tertunda:** pill status `DATA TERTUNDA · <tanggal>` + banner tipis di dashboard bila `tanggal_h1 < hari ini`.
+5. **Classifier 3 kelas** diselaraskan nanti ke ≤15,5 / ≤55,4; label `Tidak Sehat` dibaca sebagai `≥ Tidak Sehat`; tidak memengaruhi UI 5 kategori.
+6. **Layer hotspot 2 tingkat** menunggu kontrak data ML; tidak masuk UI.
+7. **Drawer RAG** di dashboard default mati (`VITE_CHAT_ENABLED=false`); landing tetap menampilkan mock berlabel `RANCANGAN` / `Desain UI · belum aktif`.
+
+---
+
+## 16. Checklist Implementasi & Verifikasi
+
+**Fungsional**
+- [ ] `/` menampilkan landing 5 seksi (`#beranda`, `#fitur`, `#sdg`, `#cara-kerja`, `#telegram`) + footer.
+- [ ] Navbar sticky: klik tiap link smooth-scroll dan seksi mendarat di bawah navbar (desktop `top ≈ 68`, mobile `top ≈ 104`); link aktif ter-underline.
+- [ ] Tiap seksi landing minimal 1 viewport; seksi `#telegram` muat 1 layar di 1440×900.
+- [ ] Landing menampilkan 6 kartu fitur dengan status benar.
+- [ ] Hero menampilkan peta choropleth + switch Aktual/Besok/Lusa; legenda & Top 3 dari data.
+- [ ] Mock Telegram dan mock RAG tampil, tidak mengirim request, berlabel jelas.
+- [ ] `/dashboard` punya 5 tab dengan URL hash; reload tetap di tab yang sama.
+- [ ] Tab Peta: satelit tampil, horizon switch, drag/zoom/klik wilayah, panel detail, Top 5 toggle, tutup panel, tanpa mengganggu klik path.
+- [ ] Tab Analisis: 4 KPI, intisari, grafik tren, distribusi 5 kategori, ranking provinsi, 5 naik tercepat.
+- [ ] Tab Proyeksi: filter provinsi, grafik aktual+proyeksi, klimatologi, kalender risiko, rekomendasi.
+- [ ] Tab Evaluasi: metrik H+1/H+2, confusion matrix, feature importance, galat provinsi, episode + riwayat.
+- [ ] Tab Semua Wilayah: cari, filter provinsi, sort horizon, ekspor CSV, aksi `Peta` membuka wilayah di tab Peta.
+- [ ] Fallback landing (`Pratinjau data`) dan state error/loading dashboard berfungsi saat API dimatikan.
+- [ ] Tidak ada teks "hotspot" atau klaim medis di UI.
+
+**Teknis**
+- [ ] `npx tsc --noEmit` lulus tanpa error.
+- [ ] `npx vite build` lulus.
+- [ ] Vite dev jalan di `http://127.0.0.1:5173`.
+- [ ] Verifikasi desktop 1440×900 dan mobile 390×844: tidak ada overflow horizontal (`scrollWidth <= innerWidth`).
+- [ ] Semua tombol/link/tab punya `:focus-visible` dan aria yang sesuai.
+- [ ] `prefers-reduced-motion` mematikan animasi/scroll halus.
+- [ ] `.env` tidak di-commit; `.gitignore` tetap mengabaikan `.env`.

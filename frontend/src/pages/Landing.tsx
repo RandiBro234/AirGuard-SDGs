@@ -157,31 +157,21 @@ export const Landing: React.FC = () => {
       <main>
         {/* Seksi 1: Hero */}
         <section id="beranda" className="landing-section landing-section--hero">
-          <div className="container hero-grid">
-            <div className="hero-narrative">
-              <div className={`status-pill${stale ? ' status-pill--stale' : ''}`}>
-                <span
-                  className={`status-dot${
-                    isFallback ? ' status-dot--preview' : stale ? ' status-dot--warn' : ''
-                  }`}
-                />
-                <span>
-                  {isFallback
-                    ? 'Pratinjau data · Pulau Jawa · 6 provinsi · 119 kab/kota'
-                    : stale
-                    ? `Data per ${formatTanggalPendek(overview.tanggal_akhir)} · Pulau Jawa · 6 provinsi · 119 kab/kota`
-                    : 'Data live · Pulau Jawa · 6 provinsi · 119 kab/kota'}
-                </span>
+          <div className="container hero-editorial">
+            <div className="hero-intro">
+              <div className="hero-status">
+                {isFallback
+                  ? 'Pratinjau data · Pulau Jawa · 6 provinsi · 119 kab/kota'
+                  : stale
+                  ? `Data per ${formatTanggalPendek(overview.tanggal_akhir)} · Pulau Jawa · 6 provinsi · 119 kab/kota`
+                  : 'Data live · Pulau Jawa · 6 provinsi · 119 kab/kota'}
               </div>
 
-              <h1 className="hero-title">
-                Lihat wilayah yang perlu{' '}
-                <span className="hero-title__accent">siaga lebih dulu.</span>
-              </h1>
+              <h1 className="hero-title">Prediksi PM2.5 untuk 119 kabupaten/kota.</h1>
 
               <p className="hero-lead">
-                Sistem peringatan dini PM2.5 untuk 119 kabupaten/kota di Pulau Jawa. Prediksi H+1
-                dan H+2 disiapkan setiap pukul 06:00 WIB, dengan kategori ambang BMKG/ISPU.
+                Peringatan dini H+1 dan H+2 untuk Pulau Jawa, diperbarui pukul 06:00 WIB dengan
+                ambang BMKG/ISPU.
               </p>
 
               <div className="hero-actions">
@@ -194,53 +184,46 @@ export const Landing: React.FC = () => {
                   className="btn btn--ghost btn--lg"
                   onClick={(e) => handleNavClick(e, 'cara-kerja')}
                 >
-                  Lihat cara kerja
+                  Cara kerja
                 </a>
               </div>
 
-              <div className="hero-snapshots">
-                <div>
-                  <div className="hero-snap__label">Rata-rata H+1</div>
-                  <div className="hero-snap__val">
-                    {formatPm25(avgH1, 1)}
-                    <span className="hero-snap__unit">µg/m³</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="hero-snap__label">Wilayah waspada H+1</div>
-                  <div
-                    className={`hero-snap__val${
-                      alertCountH1 > 0 ? ' hero-snap__val--alert' : ''
-                    }`}
-                  >
+              <div className="hero-strip">
+                <span>
+                  Rata-rata H+1 <strong className="mono">{formatPm25(avgH1, 1)}</strong> µg/m³
+                </span>
+                <span className="hero-strip__sep" aria-hidden="true">
+                  ·
+                </span>
+                <span>
+                  <strong className={`mono${alertCountH1 > 0 ? ' hero-strip__alert' : ''}`}>
                     {formatInt(alertCountH1)}
-                    <span className="hero-snap__unit">/ {formatInt(overview.total_wilayah)}</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="hero-snap__label">Data per</div>
-                  <div className="hero-snap__val" style={{ fontSize: 16, paddingTop: 3 }}>
-                    {formatTanggalPendek(overview.tanggal_akhir)}
-                  </div>
-                </div>
+                  </strong>{' '}
+                  wilayah waspada H+1
+                </span>
+                <span className="hero-strip__sep" aria-hidden="true">
+                  ·
+                </span>
+                <span>
+                  Data per <strong className="mono">{formatTanggalPendek(overview.tanggal_akhir)}</strong>
+                </span>
               </div>
 
               <p className="hero-note">
-                Peringatan risiko adalah estimasi model untuk kewaspadaan dini, bukan klaim medis.
-                Data Open-Meteo berbasis grid atmosfer (~40 km).
+                Estimasi model, bukan klaim medis. Data Open-Meteo grid atmosfer (~40 km).
               </p>
             </div>
 
-            <div className="hero-map-card">
-              <div className="hero-map-card__head">
-                <div>
-                  <div className="eyebrow">
-                    PETA RISIKO WILAYAH · {formatTanggalPendek(horizonDate).toUpperCase()}
-                  </div>
-                  <h2 className="hero-map-card__title">{horizonHeading}</h2>
+            <div className="hero-map-wrap">
+              <div className="hero-map-head">
+                <div className="hero-map-head__info">
+                  <span className="hero-map-head__title">{horizonHeading}</span>
+                  <span className="hero-map-head__date mono">
+                    {formatTanggalPendek(horizonDate)}
+                  </span>
                 </div>
 
-                <div className="map-tabs" role="group" aria-label="Pilih horizon peta">
+                <div className="map-tabs hero-horizon-tabs" role="group" aria-label="Pilih horizon peta">
                   <button
                     type="button"
                     className={`map-tabs__btn${horizon === 'd0' ? ' is-active' : ''}`}
@@ -265,45 +248,43 @@ export const Landing: React.FC = () => {
                 </div>
               </div>
 
-              <div className="hero-map-stage">
+              <div className="hero-map-canvas">
                 <JavaMap mode="paper" items={ews.items} horizon={horizon} />
-
-                <div className="hero-top3">
-                  <div className="hero-top3__title">3 Wilayah Tertinggi ({horizon.toUpperCase()})</div>
-                  {top3Rows.map((row) => {
-                    const val = getRowValue(row, horizon);
-                    const kat = getRowKategori(row, horizon);
-                    const shortName = row.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ');
-                    return (
-                      <div key={row.kode_kabkota} className="hero-top3__row">
-                        <span className="hero-top3__name" title={row.nama_kabkota}>
-                          {shortName}
-                        </span>
-                        <span className="mono" style={{ fontSize: 11.5, fontWeight: 600 }}>
-                          {formatPm25(val)}
-                        </span>
-                        <CategoryChip kategori={kat} fallbackValue={val} />
-                      </div>
-                    );
-                  })}
-                </div>
               </div>
 
-              <div className="hero-map-legend">
-                <div className="legend-items">
-                  {BMKG_CATEGORIES.slice(0, 3).map((cat) => (
-                    <span key={cat.nama} className="legend-item">
-                      <span className="legend-swatch" style={{ background: cat.fill }} />
+              <div className="hero-map-meta">
+                <div className="hero-legend">
+                  {BMKG_CATEGORIES.map((cat) => (
+                    <span key={cat.nama} className="hero-legend__item">
+                      <span className="hero-legend__dot" style={{ background: cat.fill }} />
                       <span>{cat.nama}</span>
-                      <span className="mono" style={{ fontWeight: 600, color: 'var(--ink)' }}>
+                      <span className="hero-legend__count">
                         ({formatInt(activeDist[cat.nama] ?? 0)})
                       </span>
                     </span>
                   ))}
                 </div>
-                <span className="eyebrow" style={{ color: 'var(--alert)' }}>
+                <span className="hero-legend__threshold">
                   AMBANG 55,4 <span style={{ textTransform: 'none' }}>µg/m³</span>
                 </span>
+              </div>
+
+              <div className="hero-top3-row" aria-label="Tiga wilayah PM2.5 tertinggi">
+                {top3Rows.map((row, idx) => {
+                  const val = getRowValue(row, horizon);
+                  const kat = getRowKategori(row, horizon);
+                  const shortName = row.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ');
+                  return (
+                    <div key={row.kode_kabkota} className="hero-top3-col">
+                      <span className="hero-top3-col__rank mono">0{idx + 1}</span>
+                      <span className="hero-top3-col__name" title={row.nama_kabkota}>
+                        {shortName}
+                      </span>
+                      <span className="hero-top3-col__val mono">{formatPm25(val)} µg/m³</span>
+                      <CategoryChip kategori={kat} fallbackValue={val} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

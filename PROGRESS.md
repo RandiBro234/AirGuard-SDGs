@@ -12,7 +12,7 @@
 - [x] **Infrastruktur DB & Container (Schema + Docker)** (`b214774`)
 - [x] **Slice 1b:** Seed CSV historis ke PostgreSQL (`db/seed.py`) + verifikasi Docker DB (`2b16306`)
 - [x] **Slice 1c:** Backend FastAPI inti (`/api/overview`, `/api/ews`, `/api/geojson`)
-- [ ] **Slice 1d:** Frontend React + Vite (Landing page selesai, dashboard menyusul)
+- [x] **Slice 1d:** Frontend React + Vite (Landing 5 seksi + Dashboard 5 tab sesuai `DESIGN_WEBSITE.md`)
 - [x] **Slice 2:** Pipeline harian 06:00 WIB (Open-Meteo polutan+cuaca, inferensi 4 model, Telegram Bot GPS)
 - [x] **Slice 3:** Endpoint Proyeksi Musiman, Analitik/Evaluasi, dan Tren Grafik Line (`/api/tren`)
 - [ ] **Slice 4:** Hybrid Chatbot (SQL Tool + `pgvector` RAG)
@@ -160,4 +160,12 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
   - 5-class classifier baru dipertimbangkan jika data ekstrem cukup.
 - **Blocker:** RAG Slice 4 butuh `LLM_API_KEY`; kontrak data hotspot 2 level belum ada.
 
-**Status saat ini:** Siap lanjut setelah istirahat: (1) opsi selaraskan ambang classifier 3 kelas ke BMKG, atau (2) **Slice 4** Hybrid Chatbot RAG / kontrak data hotspot 2 level.
+### 17. Rebuild Total Frontend React 19 + Dashboard 5 Tab (20 Des)
+- **Reset bersih:** seluruh `frontend/` (termasuk `node_modules` & `dist`) dihapus lalu dibangun ulang dari nol dengan mempertahankan 3 artefak peta (`frontend/public/jawa-kabkota.json`, `frontend/public/jawa-satelit-102.jpg`, `frontend/src/assets/jawa-provinsi.json`).
+- **Stack terkunci:** React 19 + TypeScript + Vite 6 tanpa dependency UI tambahan (`styles.css` custom properties, `Plus Jakarta Sans` + `IBM Plex Mono` `tabular-nums`, SVG peta & grafik buatan sendiri, routing `window.location.pathname`).
+- **Landing page (`/`):** 5 seksi full-viewport (`#beranda`, `#fitur`, `#sdg`, `#cara-kerja`, `#telegram`) + footer; navbar sticky scroll dalam halaman; hero choropleth 119 kab/kota + switch Aktual/Besok/Lusa + Top 3; 6 kartu fitur (5 `AKTIF` + 1 `RANCANGAN` Asisten Tanya AirGuard); kartu Telegram gelap + mock Hybrid RAG (`aria-hidden`); fallback berlabel `Pratinjau data`.
+- **Dashboard (`/dashboard`):** 5 tab penuh berbasis URL hash — `Peta` (citra satelit interaktif, pan/zoom dengan `setPointerCapture` setelah >4 px agar klik poligon aman, panel detail, Top 5 toggle), `Analisis` (4 KPI, intisari naratif, tren 30 hari, komposisi 5 kategori, ranking provinsi, 5 naik tercepat), `Proyeksi` (filter provinsi, seri 120+30 hari, klimatologi 12 bulan, kalender risiko 24 bulan, rekomendasi), `Evaluasi Model` (metrik & confusion matrix H+1/H+2, feature importance top 10, galat provinsi, episode polusi + riwayat 14 hari), dan `Semua Wilayah` (tabel 119 kab/kota, cari, filter provinsi, sort horizon, ekspor CSV, aksi buka di tab Peta).
+- **Kejujuran data & palet tunggal:** 5 warna kategori BMKG/ISPU tunggal (`#3aa873`, `#3f90c6`, `#e8a52f`, `#d24c3b`, `#8258b3`) dipakai konsisten; status `DATA TERTUNDA` + banner tipis otomatis tampil saat `tanggal_h1` tertinggal dari tanggal berjalan; drawer RAG `ProposedChatDrawer` tersembunyi di balik `VITE_CHAT_ENABLED=false`.
+- **Verifikasi:** `npx tsc --noEmit` & `npx vite build` lulus; verifikasi headless Chrome (Playwright) pada desktop `1440×900` dan mobile `390×844` lulus tanpa console/page error maupun overflow horizontal (`scrollWidth <= innerWidth`), seluruh anchor navbar mendarat di bawah navbar, dan ke-5 tab dashboard render dengan data API nyata.
+
+**Status saat ini:** Frontend rebuild v2 selesai dan terverifikasi di branch `exp/react-fastapi-postgres`. Siap lanjut ke **Slice 4** (Hybrid Chatbot RAG) setelah `LLM_API_KEY` tersedia.

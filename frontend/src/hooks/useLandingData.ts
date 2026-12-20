@@ -1,6 +1,255 @@
 import { useEffect, useState } from 'react';
 
-export type KategoriBmkg = {
+export const API_BASE: string =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
+  'http://127.0.0.1:8000';
+
+export const CHAT_ENABLED: boolean =
+  String(import.meta.env.VITE_CHAT_ENABLED ?? 'false').toLowerCase() === 'true';
+
+export const ALERT_THRESHOLD = 55.4;
+export const WASPADA_THRESHOLD = 15.5;
+
+export type HorizonKey = 'd0' | 'd1' | 'd2';
+
+export type KategoriName =
+  | 'Baik'
+  | 'Sedang'
+  | 'Tidak Sehat'
+  | 'Sangat Tidak Sehat'
+  | 'Berbahaya';
+
+export interface KategoriStyle {
+  nama: KategoriName;
+  fill: string;
+  chipText: string;
+  chipBg: string;
+  rangeLabel: string;
+  rekomendasiDefault: string;
+}
+
+export const BMKG_CATEGORIES: readonly KategoriStyle[] = [
+  {
+    nama: 'Baik',
+    fill: '#3aa873',
+    chipText: '#1c6b46',
+    chipBg: 'rgba(58, 168, 115, 0.14)',
+    rangeLabel: '0 – 15,5 µg/m³',
+    rekomendasiDefault:
+      'Aktivitas luar ruangan dapat dilakukan normal; pemantauan berkala tetap disarankan.',
+  },
+  {
+    nama: 'Sedang',
+    fill: '#3f90c6',
+    chipText: '#1f5e86',
+    chipBg: 'rgba(63, 144, 198, 0.14)',
+    rangeLabel: '15,6 – 55,4 µg/m³',
+    rekomendasiDefault:
+      'Kelompok sensitif (anak, lansia, penderita gangguan pernapasan) sebaiknya mengurangi aktivitas berat di luar ruangan.',
+  },
+  {
+    nama: 'Tidak Sehat',
+    fill: '#e8a52f',
+    chipText: '#8a5a08',
+    chipBg: 'rgba(232, 165, 47, 0.14)',
+    rangeLabel: '55,5 – 150,4 µg/m³',
+    rekomendasiDefault:
+      'Gunakan masker filtrasi partikulat (N95/KN95) saat beraktivitas di luar dan batasi olahraga luar ruang.',
+  },
+  {
+    nama: 'Sangat Tidak Sehat',
+    fill: '#d24c3b',
+    chipText: '#9a2c1f',
+    chipBg: 'rgba(210, 76, 59, 0.14)',
+    rangeLabel: '150,5 – 250,4 µg/m³',
+    rekomendasiDefault:
+      'Kurangi aktivitas luar ruangan; pertimbangkan penyaring udara di dalam ruang tertutup.',
+  },
+  {
+    nama: 'Berbahaya',
+    fill: '#8258b3',
+    chipText: '#5a3784',
+    chipBg: 'rgba(130, 88, 179, 0.14)',
+    rangeLabel: '> 250,4 µg/m³',
+    rekomendasiDefault:
+      'Kondisi kewaspadaan tinggi; tetap berada di dalam ruangan dengan ventilasi tertutup.',
+  },
+] as const;
+
+export const NO_DATA_FILL = '#d7dedb';
+
+const CATEGORY_MAP = new Map<string, KategoriStyle>(
+  BMKG_CATEGORIES.map((c) => [c.nama.toLowerCase(), c])
+);
+
+export function kategoriFromValue(value: number | null | undefined): KategoriName | null {
+  if (value === null || value === undefined || Number.isNaN(value)) return null;
+  if (value <= 15.5) return 'Baik';
+  if (value <= 55.4) return 'Sedang';
+  if (value <= 150.4) return 'Tidak Sehat';
+  if (value <= 250.4) return 'Sangat Tidak Sehat';
+  return 'Berbahaya';
+}
+
+export function getKategoriStyle(
+  nama: string | null | undefined,
+  fallbackValue?: number | null
+): KategoriStyle | null {
+  const key = (nama || '').trim().toLowerCase();
+  if (key && CATEGORY_MAP.has(key)) {
+    return CATEGORY_MAP.get(key)!;
+  }
+  const derived = kategoriFromValue(fallbackValue);
+  return derived ? CATEGORY_MAP.get(derived.toLowerCase()) ?? null : null;
+}
+
+export function normalizeKode(kode: string | number | null | undefined): string {
+  if (kode === null || kode === undefined) return '';
+  const raw = String(kode).trim();
+  const parts = raw.split('.');
+  if (parts.length === 2 && parts[1].length === 1) {
+    return `${parts[0]}.${parts[1]}0`;
+  }
+  return raw;
+}
+
+const BULAN_PENDEK = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+const BULAN_PANJANG = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function parseIsoParts(iso: string | null | undefined): [number, number, number] | null {
+  if (!iso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+export function formatTanggalPendek(iso: string | null | undefined): string {
+  const p = parseIsoParts(iso);
+  if (!p) return '—';
+  const [y, m, d] = p;
+  return `${d} ${BULAN_PENDEK[m - 1] ?? ''} ${y}`;
+}
+
+export function formatTanggalPanjang(iso: string | null | undefined): string {
+  const p = parseIsoParts(iso);
+  if (!p) return '—';
+  const [y, m, d] = p;
+  return `${d} ${BULAN_PANJANG[m - 1] ?? ''} ${y}`;
+}
+
+export function formatSumbuTanggal(iso: string | null | undefined): string {
+  const p = parseIsoParts(iso);
+  if (!p) return '';
+  const [, m, d] = p;
+  return `${d} ${BULAN_PENDEK[m - 1] ?? ''}`;
+}
+
+export function getTodayWibIso(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // fallback below
+  }
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function isDataStale(tanggalH1: string | null | undefined): boolean {
+  if (!tanggalH1) return false;
+  return tanggalH1 < getTodayWibIso();
+}
+
+export function formatPm25(val: number | null | undefined, decimals = 1): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return '—';
+  return val.toLocaleString('id-ID', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+export function formatInt(val: number | null | undefined): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return '—';
+  return Math.round(val).toLocaleString('id-ID');
+}
+
+export function formatDecimal(val: number | null | undefined, decimals = 2): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return '—';
+  return val.toLocaleString('id-ID', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+export function formatPercent(ratio: number | null | undefined, decimals = 1): string {
+  if (ratio === null || ratio === undefined || Number.isNaN(ratio)) return '—';
+  return `${(ratio * 100).toLocaleString('id-ID', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}%`;
+}
+
+export function formatSigned(val: number | null | undefined, decimals = 1, suffix = ''): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return '—';
+  const sign = val > 0 ? '+' : val < 0 ? '−' : '';
+  const abs = Math.abs(val).toLocaleString('id-ID', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  return `${sign}${abs}${suffix}`;
+}
+
+export function formatJutaPenduduk(total: number | null | undefined): string {
+  if (!total || Number.isNaN(total)) return '159,3 jt';
+  const jt = total / 1_000_000;
+  return `${jt.toLocaleString('id-ID', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })} jt`;
+}
+
+/* ---------- API Schemas ---------- */
+
+export interface HealthOut {
+  status: string;
+  database: string;
+}
+
+export interface KategoriItem {
   kategori_id: number;
   kode_kategori: string;
   nama_kategori: string;
@@ -9,29 +258,45 @@ export type KategoriBmkg = {
   warna_hex: string;
   is_alert: boolean;
   rekomendasi_kesehatan: string;
-};
+}
 
-export type EwsItem = {
+export interface ModelInfo {
+  model_id: number;
+  nama_model: string;
+  jenis_model: string;
+  horizon_hari: number;
+  versi: string;
+  metrics_json?: Record<string, unknown> | null;
+}
+
+export interface EwsRow {
   kode_kabkota: string;
   nama_kabkota: string;
   provinsi: string;
+  tipe?: string | null;
   latitude: number;
   longitude: number;
+  penduduk?: number | null;
+  zona_klaster?: string | null;
   pm25_hari_ini: number;
   kategori_hari_ini: string;
-  warna_hari_ini: string;
+  warna_hari_ini?: string;
   wind_speed_10m?: number | null;
   pm25_h1: number | null;
   kategori_h1: string | null;
-  warna_h1: string | null;
+  warna_h1?: string | null;
+  kategori_cls_h1?: string | null;
+  proba_h1?: Record<string, number> | null;
   pm25_h2: number | null;
   kategori_h2: string | null;
-  warna_h2: string | null;
+  warna_h2?: string | null;
+  kategori_cls_h2?: string | null;
+  proba_h2?: Record<string, number> | null;
   rekomendasi_h1?: string | null;
   rekomendasi_h2?: string | null;
-};
+}
 
-export type Overview = {
+export interface OverviewOut {
   total_wilayah: number;
   total_penduduk: number;
   tanggal_awal: string;
@@ -43,19 +308,12 @@ export type Overview = {
   distribusi_hari_ini: Record<string, number>;
   distribusi_h1: Record<string, number>;
   distribusi_h2: Record<string, number>;
-  top_h1: EwsItem[];
-  kategori_bmkg: KategoriBmkg[];
-  models: {
-    model_id: number;
-    nama_model: string;
-    jenis_model: string;
-    horizon_hari: number;
-    versi: string;
-    metrics_json?: Record<string, unknown> | null;
-  }[];
-};
+  top_h1: EwsRow[];
+  kategori_bmkg: KategoriItem[];
+  models: ModelInfo[];
+}
 
-export type EwsSummary = {
+export interface EwsSummaryOut {
   tanggal_observasi: string;
   tanggal_h1: string | null;
   tanggal_h2: string | null;
@@ -63,10 +321,29 @@ export type EwsSummary = {
   distribusi_hari_ini: Record<string, number>;
   distribusi_h1: Record<string, number>;
   distribusi_h2: Record<string, number>;
-  items: EwsItem[];
-};
+  items: EwsRow[];
+}
 
-export type TrenPoint = {
+export interface TrendPoint {
+  tanggal: string;
+  pm25_aktual: number | null;
+  pm25_pred_h1: number | null;
+  pm25_pred_h2: number | null;
+  pm25_ma7: number | null;
+  kategori_aktual: string | null;
+}
+
+export interface WilayahDetailOut {
+  ringkasan: EwsRow;
+  tanggal_observasi: string;
+  tanggal_h1: string | null;
+  tanggal_h2: string | null;
+  batas_waspada: number;
+  batas_bahaya: number;
+  riwayat_harian: TrendPoint[];
+}
+
+export interface TrenLinePoint {
   tanggal: string;
   aktual: number | null;
   pred_h1: number | null;
@@ -80,9 +357,9 @@ export type TrenPoint = {
   kategori_h2: string | null;
   musim: string | null;
   is_alert: boolean;
-};
+}
 
-export type Tren = {
+export interface TrenLineOut {
   kode_kabkota: string | null;
   nama_wilayah: string;
   provinsi: string | null;
@@ -90,257 +367,367 @@ export type Tren = {
   batas_waspada: number;
   batas_bahaya: number;
   tanggal_observasi: string | null;
-  titik: TrenPoint[];
-};
+  titik: TrenLinePoint[];
+}
 
-export type LandingData = {
-  loading: boolean;
-  isLive: boolean;
-  overview: Overview;
-  ews: EwsSummary | null;
-  tren: Tren;
-};
+export interface ProyeksiPoint {
+  tanggal: string;
+  aktual: number | null;
+  proyeksi: number | null;
+  batas_bawah: number | null;
+  batas_atas: number | null;
+  musim: string | null;
+}
 
-const FALLBACK_TOP: EwsItem[] = [
-  {
-    kode_kabkota: '33.19',
-    nama_kabkota: 'Kabupaten Kudus',
-    provinsi: 'Jawa Tengah',
-    latitude: -6.805652,
-    longitude: 110.842195,
-    pm25_hari_ini: 41.2,
-    kategori_hari_ini: 'Sedang',
-    warna_hari_ini: '#F5A623',
-    pm25_h1: 74.0,
-    kategori_h1: 'Tidak Sehat',
-    warna_h1: '#F5A623',
-    pm25_h2: 68.4,
-    kategori_h2: 'Tidak Sehat',
-    warna_h2: '#F5A623',
-  },
-  {
-    kode_kabkota: '33.21',
-    nama_kabkota: 'Kabupaten Demak',
-    provinsi: 'Jawa Tengah',
-    latitude: -6.891355,
-    longitude: 110.638389,
-    pm25_hari_ini: 40.8,
-    kategori_hari_ini: 'Sedang',
-    warna_hari_ini: '#F5A623',
-    pm25_h1: 73.1,
-    kategori_h1: 'Tidak Sehat',
-    warna_h1: '#F5A623',
-    pm25_h2: 67.2,
-    kategori_h2: 'Tidak Sehat',
-    warna_h2: '#F5A623',
-  },
-  {
-    kode_kabkota: '35.17',
-    nama_kabkota: 'Kabupaten Jombang',
-    provinsi: 'Jawa Timur',
-    latitude: -7.556402,
-    longitude: 112.23461,
-    pm25_hari_ini: 39.4,
-    kategori_hari_ini: 'Sedang',
-    warna_hari_ini: '#F5A623',
-    pm25_h1: 72.5,
-    kategori_h1: 'Tidak Sehat',
-    warna_h1: '#F5A623',
-    pm25_h2: 66.1,
-    kategori_h2: 'Tidak Sehat',
-    warna_h2: '#F5A623',
-  },
-  {
-    kode_kabkota: '35.76',
-    nama_kabkota: 'Kota Mojokerto',
-    provinsi: 'Jawa Timur',
-    latitude: -7.462815,
-    longitude: 112.433446,
-    pm25_hari_ini: 38.9,
-    kategori_hari_ini: 'Sedang',
-    warna_hari_ini: '#F5A623',
-    pm25_h1: 72.2,
-    kategori_h1: 'Tidak Sehat',
-    warna_h1: '#F5A623',
-    pm25_h2: 65.8,
-    kategori_h2: 'Tidak Sehat',
-    warna_h2: '#F5A623',
-  },
-];
+export interface KalenderRisikoCell {
+  tahun: number;
+  bulan: number;
+  nama_bulan: string;
+  rata_rata: number | null;
+  jumlah_hari: number;
+}
 
-const FALLBACK_OVERVIEW: Overview = {
-  total_wilayah: 119,
-  total_penduduk: 156000000,
-  tanggal_awal: '2022-08-04',
-  tanggal_akhir: '2026-12-16',
-  tanggal_h1: '2026-12-17',
-  tanggal_h2: '2026-12-18',
-  total_hari: 1596,
-  total_observasi: 189924,
-  distribusi_hari_ini: { Baik: 58, Sedang: 61, 'Tidak Sehat': 0 },
-  distribusi_h1: { 'Tidak Sehat': 45, Sedang: 68, Baik: 6 },
-  distribusi_h2: { 'Tidak Sehat': 39, Sedang: 70, Baik: 10 },
-  top_h1: FALLBACK_TOP,
-  kategori_bmkg: [
-    {
-      kategori_id: 1,
-      kode_kategori: 'BAIK',
-      nama_kategori: 'Baik',
-      batas_bawah: 0,
-      batas_atas: 15.5,
-      warna_hex: '#00A651',
-      is_alert: false,
-      rekomendasi_kesehatan: 'Udara bersih; aman untuk aktivitas luar ruang.',
-    },
-    {
-      kategori_id: 2,
-      kode_kategori: 'SEDANG',
-      nama_kategori: 'Sedang',
-      batas_bawah: 15.5,
-      batas_atas: 55.4,
-      warna_hex: '#0072BC',
-      is_alert: false,
-      rekomendasi_kesehatan: 'Kelompok sensitif sebaiknya membatasi aktivitas berat di luar ruang.',
-    },
-    {
-      kategori_id: 3,
-      kode_kategori: 'TIDAK_SEHAT',
-      nama_kategori: 'Tidak Sehat',
-      batas_bawah: 55.4,
-      batas_atas: 150.4,
-      warna_hex: '#F5A623',
-      is_alert: true,
-      rekomendasi_kesehatan: 'Gunakan masker N95/KN95 dan batasi aktivitas luar ruang.',
-    },
-    {
-      kategori_id: 4,
-      kode_kategori: 'SANGAT_TIDAK_SEHAT',
-      nama_kategori: 'Sangat Tidak Sehat',
-      batas_bawah: 150.4,
-      batas_atas: 250.4,
-      warna_hex: '#D0021B',
-      is_alert: true,
-      rekomendasi_kesehatan: 'Hindari aktivitas luar ruang; tutup ventilasi dan gunakan pembersih udara.',
-    },
-    {
-      kategori_id: 5,
-      kode_kategori: 'BERBAHAYA',
-      nama_kategori: 'Berbahaya',
-      batas_bawah: 250.4,
-      batas_atas: null,
-      warna_hex: '#5B2A86',
-      is_alert: true,
-      rekomendasi_kesehatan: 'Tetap di dalam ruangan; ikuti arahan otoritas kesehatan setempat.',
-    },
-  ],
-  models: [],
-};
+export interface KlimatologiBulan {
+  bulan: number;
+  nama_bulan: string;
+  rata_rata: number;
+  std: number;
+}
 
-const FALLBACK_TREN: Tren = {
-  kode_kabkota: null,
-  nama_wilayah: 'Jawa Timur',
-  provinsi: 'Jawa Timur',
-  agregasi: 'rata_rata',
-  batas_waspada: 15.5,
-  batas_bahaya: 55.4,
-  tanggal_observasi: '2026-12-16',
-  titik: Array.from({ length: 30 }, (_, i) => {
-    const day = 17 + i;
-    const d = new Date(2026, 10, day);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const isFuture = i >= 29;
-    const base = 46 + Math.sin(i / 3.2) * 9 + (i % 5) * 1.2;
-    const aktual = isFuture ? null : Math.round(base * 100) / 100;
-    const pred = Math.round((base + Math.sin(i / 2.1) * 2.4) * 100) / 100;
-    return {
-      tanggal: iso,
-      aktual,
-      pred_h1: i < 2 ? null : pred,
-      pred_h2: i < 4 ? null : Math.round((pred + Math.cos(i / 2.6) * 2) * 100) / 100,
-      band_bawah_h1: i < 2 ? null : Math.round((pred - 8) * 100) / 100,
-      band_atas_h1: i < 2 ? null : Math.round((pred + 8) * 100) / 100,
-      band_bawah_h2: i < 4 ? null : Math.round((pred - 13) * 100) / 100,
-      band_atas_h2: i < 4 ? null : Math.round((pred + 13) * 100) / 100,
-      kategori_aktual: null,
-      kategori_h1: null,
-      kategori_h2: null,
-      musim: null,
-      is_alert: base > 55.4,
-    };
-  }),
-};
+export interface ProyeksiOut {
+  provinsi: string | null;
+  kode_kabkota: string | null;
+  tanggal_awal_histori: string | null;
+  tanggal_akhir_histori: string | null;
+  batas_waspada: number;
+  batas_bahaya: number;
+  seri_harian: ProyeksiPoint[];
+  kalender_risiko: KalenderRisikoCell[];
+  klimatologi_bulanan: KlimatologiBulan[];
+  rekomendasi: string[];
+}
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:8000';
+export interface RegresiMetrik {
+  horizon_hari: number;
+  jumlah_sampel: number;
+  mae: number | null;
+  rmse: number | null;
+  r2: number | null;
+  bias: number | null;
+  persistence_mae: number | null;
+  skill_vs_persistence: number | null;
+  akurasi_kategori: number | null;
+  macro_f1: number | null;
+  labels: string[];
+  confusion_matrix: number[][];
+}
 
-async function fetchJson<T>(url: string): Promise<T> {
+export interface GalatProvinsi {
+  provinsi: string;
+  horizon_hari: number;
+  jumlah_sampel: number;
+  mae: number;
+  rmse: number;
+  bias: number;
+}
+
+export interface FeatureImportanceItem {
+  fitur: string;
+  importance: number;
+}
+
+export interface KorelasiItem {
+  variabel: string;
+  korelasi: number | null;
+  jenis: string;
+}
+
+export interface EpisodePolusi {
+  kode_kabkota: string;
+  nama_kabkota: string;
+  provinsi: string;
+  mulai: string;
+  selesai: string;
+  durasi_hari: number;
+  puncak_pm25: number;
+  rata_rata_pm25: number;
+}
+
+export interface AnalitikOut {
+  provinsi: string | null;
+  kode_kabkota: string | null;
+  metrik: RegresiMetrik[];
+  galat_provinsi: GalatProvinsi[];
+  feature_importance: FeatureImportanceItem[];
+  korelasi: KorelasiItem[];
+  episode_polusi: EpisodePolusi[];
+}
+
+export async function fetchApi<T>(path: string, timeoutMs = 12000): Promise<T> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 4500);
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`${res.status}`);
+    const res = await fetch(`${API_BASE}${path}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
     return (await res.json()) as T;
   } finally {
     window.clearTimeout(timer);
   }
 }
 
-export function useLandingData(): LandingData {
-  const [data, setData] = useState<LandingData>({
+/* ---------- Horizon Accessors ---------- */
+
+export function getRowValue(row: EwsRow, horizon: HorizonKey): number | null {
+  if (horizon === 'd0') return row.pm25_hari_ini;
+  if (horizon === 'd1') return row.pm25_h1;
+  return row.pm25_h2;
+}
+
+export function getRowKategori(row: EwsRow, horizon: HorizonKey): string {
+  if (horizon === 'd0') return row.kategori_hari_ini;
+  if (horizon === 'd1') return row.kategori_h1 || kategoriFromValue(row.pm25_h1) || 'Sedang';
+  return row.kategori_h2 || kategoriFromValue(row.pm25_h2) || 'Sedang';
+}
+
+export function getDistribusi(
+  source: {
+    distribusi_hari_ini: Record<string, number>;
+    distribusi_h1: Record<string, number>;
+    distribusi_h2: Record<string, number>;
+  },
+  horizon: HorizonKey
+): Record<string, number> {
+  if (horizon === 'd0') return source.distribusi_hari_ini;
+  if (horizon === 'd1') return source.distribusi_h1;
+  return source.distribusi_h2;
+}
+
+/* ---------- Fallback Preview Data (Landing Only) ---------- */
+
+const PREVIEW_ROWS: EwsRow[] = [
+  {
+    kode_kabkota: '32.16',
+    nama_kabkota: 'Kabupaten Bekasi',
+    provinsi: 'Jawa Barat',
+    latitude: -6.265,
+    longitude: 107.145,
+    penduduk: 3250000,
+    zona_klaster: 'padat-industri',
+    pm25_hari_ini: 68.4,
+    kategori_hari_ini: 'Tidak Sehat',
+    wind_speed_10m: 3.1,
+    pm25_h1: 71.2,
+    kategori_h1: 'Tidak Sehat',
+    pm25_h2: 64.5,
+    kategori_h2: 'Tidak Sehat',
+    rekomendasi_h1:
+      'Gunakan masker N95/KN95 di luar ruangan; kelompok rentan batasi aktivitas luar ruang.',
+    rekomendasi_h2:
+      'Gunakan masker N95/KN95 di luar ruangan; kelompok rentan batasi aktivitas luar ruang.',
+  },
+  {
+    kode_kabkota: '32.15',
+    nama_kabkota: 'Kabupaten Karawang',
+    provinsi: 'Jawa Barat',
+    latitude: -6.322,
+    longitude: 107.337,
+    penduduk: 2520000,
+    zona_klaster: 'padat-industri',
+    pm25_hari_ini: 65.9,
+    kategori_hari_ini: 'Tidak Sehat',
+    wind_speed_10m: 3.4,
+    pm25_h1: 68.4,
+    kategori_h1: 'Tidak Sehat',
+    pm25_h2: 61.8,
+    kategori_h2: 'Tidak Sehat',
+    rekomendasi_h1:
+      'Gunakan masker N95/KN95 di luar ruangan; kelompok rentan batasi aktivitas luar ruang.',
+    rekomendasi_h2:
+      'Gunakan masker N95/KN95 di luar ruangan; kelompok rentan batasi aktivitas luar ruang.',
+  },
+  {
+    kode_kabkota: '33.19',
+    nama_kabkota: 'Kabupaten Kudus',
+    provinsi: 'Jawa Tengah',
+    latitude: -6.805,
+    longitude: 110.842,
+    penduduk: 877821,
+    zona_klaster: 'sedang-musiman',
+    pm25_hari_ini: 60.5,
+    kategori_hari_ini: 'Tidak Sehat',
+    wind_speed_10m: 4.2,
+    pm25_h1: 63.1,
+    kategori_h1: 'Tidak Sehat',
+    pm25_h2: 57.4,
+    kategori_h2: 'Tidak Sehat',
+    rekomendasi_h1:
+      'Gunakan masker N95/KN95 di luar ruangan; kelompok rentan batasi aktivitas luar ruang.',
+    rekomendasi_h2:
+      'Gunakan masker N95/KN95 di luar ruangan; kelompok rentan batasi aktivitas luar ruang.',
+  },
+  {
+    kode_kabkota: '32.01',
+    nama_kabkota: 'Kabupaten Bogor',
+    provinsi: 'Jawa Barat',
+    latitude: -6.597,
+    longitude: 106.806,
+    penduduk: 5620000,
+    zona_klaster: 'urban-tinggi',
+    pm25_hari_ini: 58.9,
+    kategori_hari_ini: 'Tidak Sehat',
+    wind_speed_10m: 2.9,
+    pm25_h1: 62.8,
+    kategori_h1: 'Tidak Sehat',
+    pm25_h2: 54.6,
+    kategori_h2: 'Sedang',
+    rekomendasi_h1:
+      'Gunakan masker N95/KN95 di luar ruangan; kelompok rentan batasi aktivitas luar ruang.',
+    rekomendasi_h2:
+      'Kelompok sensitif sebaiknya kurangi aktivitas berat di luar ruangan.',
+  },
+  {
+    kode_kabkota: '31.73',
+    nama_kabkota: 'Kota Jakarta Barat',
+    provinsi: 'DKI Jakarta',
+    latitude: -6.167,
+    longitude: 106.763,
+    penduduk: 2430000,
+    zona_klaster: 'urban-tinggi',
+    pm25_hari_ini: 53.2,
+    kategori_hari_ini: 'Sedang',
+    wind_speed_10m: 4.6,
+    pm25_h1: 54.8,
+    kategori_h1: 'Sedang',
+    pm25_h2: 49.5,
+    kategori_h2: 'Sedang',
+  },
+  {
+    kode_kabkota: '35.78',
+    nama_kabkota: 'Kota Surabaya',
+    provinsi: 'Jawa Timur',
+    latitude: -7.257,
+    longitude: 112.752,
+    penduduk: 2920000,
+    zona_klaster: 'pesisir-urban',
+    pm25_hari_ini: 39.4,
+    kategori_hari_ini: 'Sedang',
+    wind_speed_10m: 6.1,
+    pm25_h1: 41.2,
+    kategori_h1: 'Sedang',
+    pm25_h2: 38.7,
+    kategori_h2: 'Sedang',
+  },
+  {
+    kode_kabkota: '34.71',
+    nama_kabkota: 'Kota Yogyakarta',
+    provinsi: 'DI Yogyakarta',
+    latitude: -7.795,
+    longitude: 110.369,
+    penduduk: 415000,
+    zona_klaster: 'sedang-musiman',
+    pm25_hari_ini: 27.6,
+    kategori_hari_ini: 'Sedang',
+    wind_speed_10m: 5.0,
+    pm25_h1: 29.1,
+    kategori_h1: 'Sedang',
+    pm25_h2: 26.8,
+    kategori_h2: 'Sedang',
+  },
+  {
+    kode_kabkota: '36.71',
+    nama_kabkota: 'Kota Tangerang',
+    provinsi: 'Banten',
+    latitude: -6.178,
+    longitude: 106.631,
+    penduduk: 1930000,
+    zona_klaster: 'urban-tinggi',
+    pm25_hari_ini: 51.8,
+    kategori_hari_ini: 'Sedang',
+    wind_speed_10m: 4.1,
+    pm25_h1: 56.2,
+    kategori_h1: 'Tidak Sehat',
+    pm25_h2: 50.4,
+    kategori_h2: 'Sedang',
+  },
+];
+
+export const FALLBACK_OVERVIEW: OverviewOut = {
+  total_wilayah: 119,
+  total_penduduk: 159300000,
+  tanggal_awal: '2022-08-04',
+  tanggal_akhir: '2026-12-16',
+  tanggal_h1: '2026-12-17',
+  tanggal_h2: '2026-12-18',
+  total_hari: 1596,
+  total_observasi: 189924,
+  distribusi_hari_ini: { Baik: 14, Sedang: 77, 'Tidak Sehat': 28, 'Sangat Tidak Sehat': 0, Berbahaya: 0 },
+  distribusi_h1: { Baik: 10, Sedang: 75, 'Tidak Sehat': 34, 'Sangat Tidak Sehat': 0, Berbahaya: 0 },
+  distribusi_h2: { Baik: 12, Sedang: 81, 'Tidak Sehat': 26, 'Sangat Tidak Sehat': 0, Berbahaya: 0 },
+  top_h1: PREVIEW_ROWS.slice(0, 4),
+  kategori_bmkg: [],
+  models: [],
+};
+
+export const FALLBACK_EWS: EwsSummaryOut = {
+  tanggal_observasi: '2026-12-16',
+  tanggal_h1: '2026-12-17',
+  tanggal_h2: '2026-12-18',
+  provinsi_list: ['Banten', 'DI Yogyakarta', 'DKI Jakarta', 'Jawa Barat', 'Jawa Tengah', 'Jawa Timur'],
+  distribusi_hari_ini: FALLBACK_OVERVIEW.distribusi_hari_ini,
+  distribusi_h1: FALLBACK_OVERVIEW.distribusi_h1,
+  distribusi_h2: FALLBACK_OVERVIEW.distribusi_h2,
+  items: PREVIEW_ROWS,
+};
+
+export interface LandingDataState {
+  loading: boolean;
+  isFallback: boolean;
+  overview: OverviewOut;
+  ews: EwsSummaryOut;
+}
+
+export function useLandingData(): LandingDataState {
+  const [state, setState] = useState<LandingDataState>({
     loading: true,
-    isLive: false,
+    isFallback: false,
     overview: FALLBACK_OVERVIEW,
-    ews: null,
-    tren: FALLBACK_TREN,
+    ews: FALLBACK_EWS,
   });
 
   useEffect(() => {
-    let alive = true;
-    Promise.allSettled([
-      fetchJson<Overview>(`${API_BASE}/api/overview`),
-      fetchJson<EwsSummary>(`${API_BASE}/api/ews?horizon=1`),
-      fetchJson<Tren>(`${API_BASE}/api/tren?provinsi=Jawa%20Timur&days=30`),
-    ]).then(([ov, ew, tr]) => {
-      if (!alive) return;
-      setData({
-        loading: false,
-        isLive: ov.status === 'fulfilled',
-        overview: ov.status === 'fulfilled' ? ov.value : FALLBACK_OVERVIEW,
-        ews: ew.status === 'fulfilled' ? ew.value : null,
-        tren: tr.status === 'fulfilled' ? tr.value : FALLBACK_TREN,
+    let active = true;
+    Promise.all([
+      fetchApi<OverviewOut>('/api/overview'),
+      fetchApi<EwsSummaryOut>('/api/ews?horizon=1'),
+    ])
+      .then(([overview, ews]) => {
+        if (!active) return;
+        setState({
+          loading: false,
+          isFallback: false,
+          overview,
+          ews,
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setState({
+          loading: false,
+          isFallback: true,
+          overview: FALLBACK_OVERVIEW,
+          ews: FALLBACK_EWS,
+        });
       });
-    });
+
     return () => {
-      alive = false;
+      active = false;
     };
   }, []);
 
-  return data;
-}
-
-export const KATEGORI_WARNA: Record<string, string> = {
-  Baik: '#00A651',
-  Sedang: '#0072BC',
-  'Tidak Sehat': '#F5A623',
-  'Sangat Tidak Sehat': '#D0021B',
-  Berbahaya: '#5B2A86',
-};
-
-export function formatTanggal(iso: string | null | undefined): string {
-  if (!iso) return '-';
-  const [y, m, d] = iso.split('-').map(Number);
-  if (!y || !m || !d) return iso;
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(
-    new Date(y, m - 1, d),
-  );
-}
-
-export function formatTanggalPendek(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  if (!y || !m || !d) return iso;
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(y, m - 1, d));
-}
-
-export function formatAngka(value: number | null | undefined, digits = 1): string {
-  if (value == null || Number.isNaN(value)) return '-';
-  return value.toLocaleString('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return state;
 }

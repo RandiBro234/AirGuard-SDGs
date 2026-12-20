@@ -1,627 +1,731 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import provinsiGeo from '../assets/jawa-provinsi.json';
-import type { EwsItem } from '../hooks/useLandingData';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import provinsiGeoJson from '../assets/jawa-provinsi.json';
+import {
+  EwsRow,
+  HorizonKey,
+  NO_DATA_FILL,
+  formatPm25,
+  getKategoriStyle,
+  getRowKategori,
+  getRowValue,
+  normalizeKode,
+} from '../hooks/useLandingData';
 
-type Geometry = {
-  type: 'Polygon' | 'MultiPolygon';
-  coordinates: number[][][] | number[][][][];
-};
+type Ring = number[][];
 
-type Feature<P> = {
+interface GeoFeature {
   type: 'Feature';
-  properties: P;
-  geometry: Geometry;
-};
+  properties: {
+    kode: string;
+    nama: string;
+  };
+  geometry:
+    | { type: 'Polygon'; coordinates: Ring[] }
+    | { type: 'MultiPolygon'; coordinates: Ring[][] };
+}
 
-type GeoCollection<P> = {
+interface GeoCollection {
   type: 'FeatureCollection';
-  features: Feature<P>[];
-};
-
-const LON_MIN = 105.0;
-const LON_MAX = 114.8;
-const LAT_MIN = -8.9;
-const LAT_MAX = -5.62;
-const PAD = 10;
-const VIEW_W = 1000;
-const PX_LON = (VIEW_W - PAD * 2) / (LON_MAX - LON_MIN);
-const PX_LAT = PX_LON * Math.cos((7.3 * Math.PI) / 180);
-const VIEW_H = Math.round((LAT_MAX - LAT_MIN) * PX_LAT + PAD * 2);
-
-// Bbox citra satelit (termasuk perairan & pulau sekitar Jawa)
-const SAT_LON_MIN = 102.0;
-const SAT_LON_MAX = 117.5;
-const SAT_LAT_MIN = -11.2;
-const SAT_LAT_MAX = -3.6;
-
-type ViewBox = { x: number; y: number; w: number; h: number };
-type World = { x: number; y: number; w: number; h: number };
-
-function project(lon: number, lat: number): [number, number] {
-  return [PAD + (lon - LON_MIN) * PX_LON, PAD + (LAT_MAX - lat) * PX_LAT];
+  features: GeoFeature[];
 }
 
-const SAT_WORLD: World = (() => {
-  const [x0, y0] = project(SAT_LON_MIN, SAT_LAT_MAX);
-  const [x1, y1] = project(SAT_LON_MAX, SAT_LAT_MIN);
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-})();
-
-const PAPER_WORLD: World = { x: 0, y: 0, w: VIEW_W, h: VIEW_H };
-
-function ringToPath(ring: number[][]): string {
-  let d = '';
-  let prevLat = 0;
-  let prevLon = 0;
-  ring.forEach(([lon, lat], idx) => {
-    const [x, y] = project(lon, lat);
-    // Lewati titik yang hampir sama agar SVG ringan
-    if (idx > 0 && idx < ring.length - 2) {
-      if (Math.abs(lat - prevLat) < 0.001 && Math.abs(lon - prevLon) < 0.001) return;
-    }
-    d += `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-    prevLat = lat;
-    prevLon = lon;
-  });
-  return `${d} Z`;
+interface ViewBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
-function geometryToPath(geometry: Geometry): string {
-  const polys: number[][][][] =
-    geometry.type === 'Polygon'
-      ? [geometry.coordinates as number[][][]]
-      : (geometry.coordinates as number[][][][]);
-  const kept = polys.filter((poly) => {
-    const ring = poly[0];
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    for (const [lon, lat] of ring) {
-      if (lon < minLon) minLon = lon;
-      if (lon > maxLon) maxLon = lon;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-    }
-    return maxLon >= LON_MIN && minLon <= LON_MAX && maxLat >= LAT_MIN && minLat <= LAT_MAX;
-  });
-  return kept.map((poly) => poly.map(ringToPath).join(' ')).join(' ');
-}
+const PROV_GEO = provinsiGeoJson as unknown as GeoCollection;
 
-type KabPath = { kode: string; nama: string; d: string };
-
-let kabCache: KabPath[] | null = null;
-let kabPromise: Promise<KabPath[]> | null = null;
-
-function loadKabPaths(): Promise<KabPath[]> {
-  if (kabCache) return Promise.resolve(kabCache);
-  if (!kabPromise) {
-    kabPromise = fetch('/jawa-kabkota.json')
-      .then((res) => {
-        if (!res.ok) throw new Error(`${res.status}`);
-        return res.json() as Promise<GeoCollection<{ kode: string; nama: string }>>;
-      })
-      .then((geo) => {
-        kabCache = geo.features.map((f) => ({
-          kode: normKode(f.properties.kode),
-          nama: f.properties.nama,
-          d: geometryToPath(f.geometry),
-        }));
-        return kabCache;
-      })
-      .catch((err) => {
-        kabPromise = null;
-        throw err;
-      });
-  }
-  return kabPromise;
-}
-
-const PROV_PATHS: string[] = (
-  provinsiGeo as unknown as GeoCollection<{ kode: string; nama: string }>
-).features.map((f) => geometryToPath(f.geometry));
-
-const CAT_FILL: Record<string, string> = {
-  Baik: '#3aa873',
-  Sedang: '#3f90c6',
-  'Tidak Sehat': '#e8a52f',
-  'Sangat Tidak Sehat': '#d24c3b',
-  Berbahaya: '#8258b3',
-};
-
-const OCEAN_FILL = '#d9e5e3';
-const COAST_INK = '#0b2f36';
-
-const SEA_LABELS: { text: string; lon: number; lat: number; anchor: 'start' | 'middle' | 'end' }[] = [
-  { text: 'LAUT JAWA', lon: 108.7, lat: -5.74, anchor: 'middle' },
-  { text: 'SAMUDRA HINDIA', lon: 108.4, lat: -8.5, anchor: 'middle' },
-];
-
-const PROVINCE_LABELS: { text: string; lon: number; lat: number }[] = [
-  { text: 'BANTEN', lon: 106.05, lat: -6.52 },
-  { text: 'JAWA BARAT', lon: 107.5, lat: -7.02 },
-  { text: 'JAWA TENGAH', lon: 110.0, lat: -7.12 },
-  { text: 'D.I. YOGYAKARTA', lon: 110.45, lat: -7.94 },
-  { text: 'JAWA TIMUR', lon: 112.65, lat: -7.52 },
-];
-
-function normKode(kode: string): string {
-  // Kode EWS kadang kehilangan nol di belakang (32.1 = 32.10); samakan sebagai angka
-  const n = Number(kode);
-  return Number.isNaN(n) ? kode : String(n);
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, v));
-}
-
-export function JavaMap({
-  items,
-  variant = 'hero',
-  colorBy = 'h1',
-  selectedKode,
-  onSelect,
-  onClear,
-  basemap = 'paper',
-  interactive = false,
-}: {
-  items: EwsItem[];
-  variant?: 'hero' | 'detail';
-  colorBy?: 'now' | 'h1' | 'h2';
-  selectedKode?: string | null;
-  onSelect?: (item: EwsItem) => void;
-  onClear?: () => void;
-  basemap?: 'paper' | 'satellite';
-  interactive?: boolean;
-}) {
-  const isSat = basemap === 'satellite';
-  const world = isSat ? SAT_WORLD : PAPER_WORLD;
-
-  const [kabPaths, setKabPaths] = useState<KabPath[] | null>(kabCache);
-  const [failed, setFailed] = useState(false);
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const dragRef = useRef<{
-    active: boolean;
-    moved: boolean;
-    x: number;
-    y: number;
-    pointerId: number;
-    vb: ViewBox;
-  }>({
-    active: false,
-    moved: false,
-    x: 0,
-    y: 0,
-    pointerId: -1,
-    vb: { x: world.x, y: world.y, w: world.w, h: world.h },
-  });
-  const [vb, setVb] = useState<ViewBox>({ x: world.x, y: world.y, w: world.w, h: world.h });
-  const vbRef = useRef(vb);
-  vbRef.current = vb;
-  const worldRef = useRef(world);
-  worldRef.current = world;
-  const aspectRef = useRef(world.w / world.h);
-  const baseRef = useRef<ViewBox>({ x: world.x, y: world.y, w: world.w, h: world.h });
-  const [aspect, setAspect] = useState(0);
-
-  // Tampilan awal "cover": penuhi kanvas tanpa celah, sisakan ruang geser di dalam citra.
-  useEffect(() => {
-    if (!isSat) return;
-    const el = svgRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) setAspect(rect.width / rect.height);
+let kabkotaCache: Promise<GeoCollection> | null = null;
+function loadKabkotaGeo(): Promise<GeoCollection> {
+  if (!kabkotaCache) {
+    kabkotaCache = fetch('/jawa-kabkota.json').then((res) => {
+      if (!res.ok) throw new Error('Gagal memuat peta kab/kota');
+      return res.json() as Promise<GeoCollection>;
     });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [isSat]);
+  }
+  return kabkotaCache;
+}
+
+/* Satellite image exact coordinate space (3000x1458, bbox 102.0..117.5 / -11.2..-3.6) */
+const SAT_W = 1550;
+const SAT_H = 753.3;
+const SAT_LON_MIN = 102.0;
+const SAT_LON_SPAN = 15.5;
+const SAT_LAT_MAX = -3.6;
+const SAT_LAT_SPAN = 7.6;
+
+function projectSatellite(lon: number, lat: number): [number, number] {
+  const x = ((lon - SAT_LON_MIN) / SAT_LON_SPAN) * SAT_W;
+  const y = ((SAT_LAT_MAX - lat) / SAT_LAT_SPAN) * SAT_H;
+  return [x, y];
+}
+
+/* Paper basemap projection (105.0..114.8 / -8.9..-5.62, padding 10, width 1000, cos 7.3 deg) */
+const PAPER_W = 1000;
+const PAPER_PAD = 10;
+const PAPER_LON_MIN = 105.0;
+const PAPER_LON_MAX = 114.8;
+const PAPER_LAT_MIN = -8.9;
+const PAPER_LAT_MAX = -5.62;
+const COS_73 = Math.cos((7.3 * Math.PI) / 180);
+const PAPER_X_SCALE = (PAPER_W - PAPER_PAD * 2) / (PAPER_LON_MAX - PAPER_LON_MIN);
+const PAPER_Y_SCALE = PAPER_X_SCALE * COS_73;
+const PAPER_H = Math.round((PAPER_LAT_MAX - PAPER_LAT_MIN) * PAPER_Y_SCALE + PAPER_PAD * 2);
+
+function projectPaper(lon: number, lat: number): [number, number] {
+  const x = PAPER_PAD + (lon - PAPER_LON_MIN) * PAPER_X_SCALE;
+  const y = PAPER_PAD + (PAPER_LAT_MAX - lat) * PAPER_Y_SCALE;
+  return [x, y];
+}
+
+function buildRingPath(ring: Ring, project: (lon: number, lat: number) => [number, number]): string {
+  if (!ring.length) return '';
+  let d = '';
+  for (let i = 0; i < ring.length; i++) {
+    const [x, y] = project(ring[i][0], ring[i][1]);
+    d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+  }
+  return `${d}Z`;
+}
+
+function buildFeaturePath(
+  geom: GeoFeature['geometry'],
+  project: (lon: number, lat: number) => [number, number]
+): string {
+  if (geom.type === 'Polygon') {
+    return geom.coordinates.map((r) => buildRingPath(r, project)).join('');
+  }
+  return geom.coordinates
+    .map((poly) => poly.map((r) => buildRingPath(r, project)).join(''))
+    .join('');
+}
+
+function computeInitialSatViewBox(containerW: number, containerH: number): ViewBox {
+  const aspect = containerW > 0 && containerH > 0 ? containerW / containerH : 1.75;
+  // Target Java bbox inside satellite coordinate space
+  const [jx0, jy0] = projectSatellite(104.8, -5.4);
+  const [jx1, jy1] = projectSatellite(114.95, -8.95);
+  const javaW = jx1 - jx0;
+  const javaH = jy1 - jy0;
+  const javaCx = (jx0 + jx1) / 2;
+  const javaCy = (jy0 + jy1) / 2;
+
+  const maxW = Math.min(SAT_W, SAT_H * aspect);
+  let vw = Math.max(javaW, javaH * aspect);
+  if (vw > maxW) vw = maxW;
+  let vh = vw / aspect;
+  if (vh > SAT_H) {
+    vh = SAT_H;
+    vw = vh * aspect;
+  }
+
+  let vx = javaCx - vw / 2;
+  let vy = javaCy - vh / 2;
+  vx = Math.max(0, Math.min(SAT_W - vw, vx));
+  vy = Math.max(0, Math.min(SAT_H - vh, vy));
+  return { x: vx, y: vy, w: vw, h: vh };
+}
+
+function clampViewBox(vb: ViewBox, containerAspect: number): ViewBox {
+  const maxW = Math.min(SAT_W, SAT_H * containerAspect);
+  const minW = Math.min(maxW, 140);
+  const w = Math.max(minW, Math.min(maxW, vb.w));
+  const h = w / containerAspect;
+  const x = Math.max(0, Math.min(SAT_W - w, vb.x));
+  const y = Math.max(0, Math.min(SAT_H - h, vb.y));
+  return { x, y, w, h };
+}
+
+const PROVINCE_LABELS: { nama: string; lon: number; lat: number }[] = [
+  { nama: 'Banten', lon: 106.1, lat: -6.45 },
+  { nama: 'DKI', lon: 106.84, lat: -6.18 },
+  { nama: 'Jawa Barat', lon: 107.62, lat: -6.95 },
+  { nama: 'Jawa Tengah', lon: 110.22, lat: -7.2 },
+  { nama: 'DIY', lon: 110.38, lat: -7.85 },
+  { nama: 'Jawa Timur', lon: 112.6, lat: -7.65 },
+];
+
+interface JavaMapProps {
+  mode: 'paper' | 'satellite';
+  items: EwsRow[];
+  horizon: HorizonKey;
+  selectedKode?: string | null;
+  onSelectWilayah?: (kode: string | null) => void;
+}
+
+export const JavaMap: React.FC<JavaMapProps> = ({
+  mode,
+  items,
+  horizon,
+  selectedKode,
+  onSelectWilayah,
+}) => {
+  const [kabkotaFeatures, setKabkotaFeatures] = useState<GeoFeature[]>([]);
+  const [geoError, setGeoError] = useState<string | null>(null);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [size, setSize] = useState<{ w: number; h: number }>({ w: 1200, h: 680 });
+  const [vb, setVb] = useState<ViewBox>(() => computeInitialSatViewBox(1200, 680));
+  const initialVbRef = useRef<ViewBox>(computeInitialSatViewBox(1200, 680));
+  const [isDragging, setIsDragging] = useState(false);
+
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startVb: ViewBox;
+    moved: boolean;
+  } | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ dist: number; vb: ViewBox } | null>(null);
+  const justDraggedRef = useRef(false);
 
   useEffect(() => {
-    const w = worldRef.current;
-    const a = aspect > 0 ? aspect : w.w / w.h;
-    aspectRef.current = a;
-    const worldAspect = w.w / w.h;
-    let bw: number;
-    let bh: number;
-    if (a >= worldAspect) {
-      bw = w.w;
-      bh = bw / a;
-    } else {
-      bh = w.h;
-      bw = bh * a;
-    }
-    const base: ViewBox = {
-      x: w.x + (w.w - bw) / 2,
-      y: w.y + (w.h - bh) / 2,
-      w: bw,
-      h: bh,
-    };
-    baseRef.current = base;
-    setVb(base);
-  }, [aspect, world.x, world.y, world.w, world.h]);
-
-  useEffect(() => {
-    if (kabCache) {
-      setKabPaths(kabCache);
-      return;
-    }
     let alive = true;
-    loadKabPaths()
-      .then((paths) => {
-        if (alive) setKabPaths(paths);
+    loadKabkotaGeo()
+      .then((geo) => {
+        if (alive) setKabkotaFeatures(geo.features);
       })
       .catch(() => {
-        if (alive) setFailed(true);
+        if (alive) setGeoError('Peta kabupaten/kota gagal dimuat.');
       });
     return () => {
       alive = false;
     };
   }, []);
 
-  const zoomAt = useCallback((px: number, py: number, factor: number) => {
-    setVb((cur) => {
-      const w = worldRef.current;
-      const minW = baseRef.current.w / 8;
-      const nw = clamp(cur.w / factor, minW, baseRef.current.w);
-      const nh = nw / aspectRef.current;
-      const k = nw / cur.w;
-      const nx = clamp(px - (px - cur.x) * k, w.x, w.x + w.w - nw);
-      const ny = clamp(py - (py - cur.y) * k, w.y, w.y + w.h - nh);
-      return { x: nx, y: ny, w: nw, h: nh };
-    });
-  }, []);
-
-  const clientToSvg = (clientX: number, clientY: number, cur: ViewBox) => {
-    const el = svgRef.current;
-    if (!el) return { x: cur.x, y: cur.y, scale: 1 };
-    const rect = el.getBoundingClientRect();
-    const scale = rect.width / cur.w;
-    return {
-      x: cur.x + (clientX - rect.left) / scale,
-      y: cur.y + (clientY - rect.top) / scale,
-      scale,
-    };
-  };
-
   useEffect(() => {
-    if (!interactive) return;
-    const el = svgRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return;
-      e.preventDefault();
-      const cur = vbRef.current;
-      const pt = clientToSvg(e.clientX, e.clientY, cur);
-      zoomAt(pt.x, pt.y, e.deltaY < 0 ? 1.25 : 0.8);
+    if (mode !== 'satellite' || !containerRef.current) return;
+    const el = containerRef.current;
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      setSize({ w: rect.width, h: rect.height });
+      const nextInit = computeInitialSatViewBox(rect.width, rect.height);
+      const prevInit = initialVbRef.current;
+      initialVbRef.current = nextInit;
+      setVb((curr) => {
+        const atDefault =
+          Math.abs(curr.x - prevInit.x) < 2 &&
+          Math.abs(curr.y - prevInit.y) < 2 &&
+          Math.abs(curr.w - prevInit.w) < 2;
+        if (atDefault) return nextInit;
+        return clampViewBox(
+          { ...curr, h: curr.w / (rect.width / rect.height) },
+          rect.width / rect.height
+        );
+      });
     };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [interactive, zoomAt]);
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mode]);
 
-  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!interactive) return;
-    const cur = vbRef.current;
-    dragRef.current = {
-      active: true,
-      moved: false,
-      x: e.clientX,
-      y: e.clientY,
-      vb: { ...cur },
-      pointerId: e.pointerId,
-    };
-  };
-
-  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const d = dragRef.current;
-    if (!interactive || !d.active) return;
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    if (!d.moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
-      d.moved = true;
-      // Capture baru diambil setelah gerakan melewati ambang, agar klik kab/kota tetap kena ke path.
-      try {
-        e.currentTarget.setPointerCapture(d.pointerId);
-      } catch {
-        /* pointer may already be released */
-      }
+  const itemByKode = useMemo(() => {
+    const map = new Map<string, EwsRow>();
+    for (const row of items) {
+      map.set(normalizeKode(row.kode_kabkota), row);
     }
-    if (!d.moved) return;
-    const el = svgRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const w = worldRef.current;
-    const scale = rect.width / d.vb.w;
-    const nx = clamp(d.vb.x - dx / scale, w.x, w.x + w.w - d.vb.w);
-    const ny = clamp(d.vb.y - dy / scale, w.y, w.y + w.h - d.vb.h);
-    setVb({ x: nx, y: ny, w: d.vb.w, h: d.vb.h });
-  };
-
-  const endDrag = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (dragRef.current.active) {
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        /* pointer may already be released */
-      }
-    }
-    dragRef.current.active = false;
-  };
-
-  const byKode = useMemo(() => {
-    const map = new Map<string, EwsItem>();
-    for (const it of items) map.set(normKode(it.kode_kabkota), it);
     return map;
   }, [items]);
 
-  const valOf = useCallback(
-    (it: EwsItem) => (colorBy === 'h2' ? it.pm25_h2 : colorBy === 'now' ? it.pm25_hari_ini : it.pm25_h1),
-    [colorBy],
+  const highestRow = useMemo(() => {
+    let best: EwsRow | null = null;
+    let bestVal = -Infinity;
+    for (const row of items) {
+      const v = getRowValue(row, horizon);
+      if (v !== null && v > bestVal) {
+        bestVal = v;
+        best = row;
+      }
+    }
+    return best;
+  }, [items, horizon]);
+
+  const normalizedSelected = selectedKode ? normalizeKode(selectedKode) : null;
+
+  const projectFn = mode === 'paper' ? projectPaper : projectSatellite;
+
+  const kabPaths = useMemo(
+    () =>
+      kabkotaFeatures.map((f) => ({
+        kode: normalizeKode(f.properties.kode),
+        nama: f.properties.nama,
+        d: buildFeaturePath(f.geometry, projectFn),
+      })),
+    [kabkotaFeatures, projectFn]
   );
 
-  const katOf = useCallback(
-    (it: EwsItem) =>
-      colorBy === 'h2' ? it.kategori_h2 : colorBy === 'now' ? it.kategori_hari_ini : it.kategori_h1,
-    [colorBy],
+  const provPaths = useMemo(
+    () =>
+      PROV_GEO.features.map((f) => ({
+        kode: f.properties.kode,
+        nama: f.properties.nama,
+        d: buildFeaturePath(f.geometry, projectFn),
+      })),
+    [projectFn]
   );
 
-  const topSorted = useMemo(() => {
-    return [...items]
-      .filter((it) => valOf(it) != null)
-      .sort((a, b) => (valOf(b) ?? 0) - (valOf(a) ?? 0))
-      .slice(0, 3);
-  }, [items, valOf]);
+  const containerAspect = size.w > 0 && size.h > 0 ? size.w / size.h : 1.75;
 
-  const view: ViewBox = isSat ? vb : { x: 0, y: 0, w: VIEW_W, h: VIEW_H };
-  const base = baseRef.current;
-  const isMoved =
-    vb.w < base.w - 0.5 ||
-    Math.abs(vb.x - base.x) > 0.5 ||
-    Math.abs(vb.y - base.y) > 0.5;
+  const isModified = useMemo(() => {
+    const init = initialVbRef.current;
+    return (
+      Math.abs(vb.x - init.x) > 3 ||
+      Math.abs(vb.y - init.y) > 3 ||
+      Math.abs(vb.w - init.w) > 3
+    );
+  }, [vb]);
+
+  const zoomAt = useCallback(
+    (factor: number, normX = 0.5, normY = 0.5) => {
+      setVb((curr) => {
+        const nextW = curr.w * factor;
+        const clamped = clampViewBox(
+          {
+            x: curr.x + (curr.w - nextW) * normX,
+            y: curr.y + (curr.h - nextW / containerAspect) * normY,
+            w: nextW,
+            h: nextW / containerAspect,
+          },
+          containerAspect
+        );
+        return clamped;
+      });
+    },
+    [containerAspect]
+  );
+
+  const resetView = useCallback(() => {
+    setVb(initialVbRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (mode !== 'satellite') return;
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return;
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      const nx = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+      const ny = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+      const factor = e.deltaY > 0 ? 1.16 : 0.86;
+      zoomAt(factor, nx, ny);
+    };
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  }, [mode, zoomAt]);
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (mode !== 'satellite') return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 1) {
+      dragRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startVb: vb,
+        moved: false,
+      };
+      pinchRef.current = null;
+    } else if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchRef.current = { dist, vb };
+      dragRef.current = null;
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (mode !== 'satellite') return;
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (dist > 10 && pinchRef.current.dist > 10) {
+        const ratio = pinchRef.current.dist / dist;
+        const base = pinchRef.current.vb;
+        const nextW = base.w * ratio;
+        const midX = ((pts[0].x + pts[1].x) / 2 - rect.left) / rect.width;
+        const midY = ((pts[0].y + pts[1].y) / 2 - rect.top) / rect.height;
+        setVb(
+          clampViewBox(
+            {
+              x: base.x + (base.w - nextW) * midX,
+              y: base.y + (base.h - nextW / containerAspect) * midY,
+              w: nextW,
+              h: nextW / containerAspect,
+            },
+            containerAspect
+          )
+        );
+      }
+      return;
+    }
+
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+
+    if (!drag.moved && Math.hypot(dx, dy) > 4) {
+      drag.moved = true;
+      setIsDragging(true);
+      try {
+        svg.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if unavailable
+      }
+    }
+
+    if (drag.moved) {
+      const shiftX = (dx / rect.width) * drag.startVb.w;
+      const shiftY = (dy / rect.height) * drag.startVb.h;
+      setVb(
+        clampViewBox(
+          {
+            x: drag.startVb.x - shiftX,
+            y: drag.startVb.y - shiftY,
+            w: drag.startVb.w,
+            h: drag.startVb.h,
+          },
+          containerAspect
+        )
+      );
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (mode !== 'satellite') return;
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    const drag = dragRef.current;
+    if (drag && drag.pointerId === e.pointerId) {
+      if (drag.moved) {
+        justDraggedRef.current = true;
+        window.setTimeout(() => {
+          justDraggedRef.current = false;
+        }, 80);
+        try {
+          if (svgRef.current?.hasPointerCapture(e.pointerId)) {
+            svgRef.current.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // ignore
+        }
+      }
+      dragRef.current = null;
+      setIsDragging(false);
+    }
+  };
+
+  const highestPoint = useMemo(() => {
+    if (!highestRow) return null;
+    return projectFn(highestRow.longitude, highestRow.latitude);
+  }, [highestRow, projectFn]);
+
+  if (geoError) {
+    return <div className="state-msg state-msg--error">{geoError}</div>;
+  }
+
+  if (mode === 'paper') {
+    const lonLines = [106, 108, 110, 112, 114];
+    const latLines = [-6, -7, -8];
+
+    return (
+      <svg
+        viewBox={`0 0 ${PAPER_W} ${PAPER_H}`}
+        role="img"
+        aria-label="Peta choropleth PM2.5 119 kabupaten/kota di Pulau Jawa"
+        style={{ width: '100%', height: 'auto' }}
+      >
+        <rect x={0} y={0} width={PAPER_W} height={PAPER_H} fill="#d9e5e3" />
+
+        {/* Coordinate grid */}
+        {lonLines.map((lon) => {
+          const [gx] = projectPaper(lon, -7);
+          return (
+            <line
+              key={`lon-${lon}`}
+              x1={gx}
+              y1={0}
+              x2={gx}
+              y2={PAPER_H}
+              stroke="#0b2f36"
+              strokeOpacity={0.14}
+              strokeWidth={0.8}
+              strokeDasharray="3 4"
+            />
+          );
+        })}
+        {latLines.map((lat) => {
+          const [, gy] = projectPaper(109, lat);
+          return (
+            <line
+              key={`lat-${lat}`}
+              x1={0}
+              y1={gy}
+              x2={PAPER_W}
+              y2={gy}
+              stroke="#0b2f36"
+              strokeOpacity={0.14}
+              strokeWidth={0.8}
+              strokeDasharray="3 4"
+            />
+          );
+        })}
+
+        {/* Sea labels */}
+        <text
+          x={projectPaper(110.5, -5.95)[0]}
+          y={projectPaper(110.5, -5.95)[1]}
+          fontSize={10}
+          fontFamily="var(--font-mono)"
+          letterSpacing="0.18em"
+          fill="rgba(15,28,36,0.52)"
+          textAnchor="middle"
+        >
+          LAUT JAWA
+        </text>
+        <text
+          x={projectPaper(108.5, -8.55)[0]}
+          y={projectPaper(108.5, -8.55)[1]}
+          fontSize={10}
+          fontFamily="var(--font-mono)"
+          letterSpacing="0.18em"
+          fill="rgba(15,28,36,0.52)"
+          textAnchor="middle"
+        >
+          SAMUDRA HINDIA
+        </text>
+
+        {/* 119 Kabupaten/Kota choropleth */}
+        {kabPaths.map((p) => {
+          const row = itemByKode.get(p.kode);
+          const val = row ? getRowValue(row, horizon) : null;
+          const kat = row ? getRowKategori(row, horizon) : null;
+          const st = getKategoriStyle(kat, val);
+          const fill = st ? st.fill : NO_DATA_FILL;
+          return (
+            <path
+              key={p.kode}
+              d={p.d}
+              fill={fill}
+              fillOpacity={0.92}
+              stroke="#ffffff"
+              strokeWidth={0.65}
+            >
+              <title>
+                {row ? `${row.nama_kabkota}: ${formatPm25(val)} µg/m³ (${st?.nama ?? '—'})` : p.nama}
+              </title>
+            </path>
+          );
+        })}
+
+        {/* Province borders */}
+        {provPaths.map((p) => (
+          <path
+            key={p.kode}
+            d={p.d}
+            fill="none"
+            stroke="#0b2f36"
+            strokeOpacity={0.42}
+            strokeWidth={1.1}
+            pointerEvents="none"
+          />
+        ))}
+
+        {/* Province labels with light halo */}
+        {PROVINCE_LABELS.map((lbl) => {
+          const [lx, ly] = projectPaper(lbl.lon, lbl.lat);
+          return (
+            <text
+              key={lbl.nama}
+              x={lx}
+              y={ly}
+              fontSize={9.5}
+              fontWeight={600}
+              textAnchor="middle"
+              fill="rgba(15,28,36,0.68)"
+              stroke="rgba(251,250,245,0.78)"
+              strokeWidth={3}
+              paintOrder="stroke"
+              pointerEvents="none"
+            >
+              {lbl.nama}
+            </text>
+          );
+        })}
+
+        {/* Highest region pulse */}
+        {highestPoint && (
+          <g pointerEvents="none">
+            <circle
+              cx={highestPoint[0]}
+              cy={highestPoint[1]}
+              r={12}
+              fill="none"
+              stroke="#c43d1e"
+              strokeWidth={1.6}
+              className="map-pulse-ring"
+            />
+            <circle
+              cx={highestPoint[0]}
+              cy={highestPoint[1]}
+              r={4}
+              fill="#c43d1e"
+              stroke="#ffffff"
+              strokeWidth={1.4}
+            />
+          </g>
+        )}
+      </svg>
+    );
+  }
 
   return (
-    <div className={`jawa-map-wrap ${interactive ? 'jawa-map-wrap--interactive' : ''}`}>
+    <div ref={containerRef} className="jawa-map">
       <svg
         ref={svgRef}
-        className={`jawa-map jawa-map--${variant} ${isSat ? 'jawa-map--sat' : ''}`}
-        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-        preserveAspectRatio={isSat ? 'none' : 'xMidYMid meet'}
+        className={`jawa-map__svg${isDragging ? ' is-dragging' : ''}`}
+        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+        preserveAspectRatio="none"
         role="img"
-        aria-label="Peta choropleth risiko kualitas udara 119 kabupaten/kota di Pulau Jawa"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        aria-label="Peta satelit interaktif risiko PM2.5 119 kabupaten/kota Pulau Jawa"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onClick={() => {
-          if (dragRef.current.moved) return;
-          if (onClear) onClear();
+          if (justDraggedRef.current) return;
+          onSelectWilayah?.(null);
         }}
       >
-        {isSat ? (
-          <g className="jawa-map__sat" aria-hidden="true">
-            <image
-              href="/jawa-satelit-102.jpg"
-              x={SAT_WORLD.x}
-              y={SAT_WORLD.y}
-              width={SAT_WORLD.w}
-              height={SAT_WORLD.h}
-              preserveAspectRatio="none"
-            />
-          </g>
-        ) : (
-          <g className="jawa-map__basemap" aria-hidden="true">
-            <rect x={0} y={0} width={VIEW_W} height={VIEW_H} fill={OCEAN_FILL} />
-            {[106, 108, 110, 112, 114].map((lon) => {
-              const [x] = project(lon, LAT_MAX);
-              return (
-                <line
-                  key={`lon-${lon}`}
-                  x1={x}
-                  y1={0}
-                  x2={x}
-                  y2={VIEW_H}
-                  stroke="#0b2f36"
-                  strokeOpacity={0.14}
-                  strokeWidth={0.6}
-                  strokeDasharray="2 4"
-                />
-              );
-            })}
-            {[-6, -7, -8].map((lat) => {
-              const [, y] = project(LON_MIN, lat);
-              return (
-                <line
-                  key={`lat-${lat}`}
-                  x1={0}
-                  y1={y}
-                  x2={VIEW_W}
-                  y2={y}
-                  stroke="#0b2f36"
-                  strokeOpacity={0.14}
-                  strokeWidth={0.6}
-                  strokeDasharray="2 4"
-                />
-              );
-            })}
-            {SEA_LABELS.map((s) => {
-              const [x, y] = project(s.lon, s.lat);
-              return (
-                <text key={s.text} x={x} y={y} textAnchor={s.anchor} className="map-sea-label">
-                  {s.text}
-                </text>
-              );
-            })}
-            <g className="map-scale" transform={`translate(22, ${VIEW_H - 24})`}>
-              <rect x={0} y={0} width={90.6} height={3} fill={COAST_INK} opacity={0.75} />
-              <rect x={0} y={0} width={45.3} height={3} fill="#fbfaf5" opacity={0.85} />
-              <line x1={0} y1={-3} x2={0} y2={2} stroke={COAST_INK} strokeWidth={1} />
-              <line x1={90.6} y1={-3} x2={90.6} y2={2} stroke={COAST_INK} strokeWidth={1} />
-              <text x={0} y={12} className="map-scale-label">0</text>
-              <text x={90.6} y={12} textAnchor="end" className="map-scale-label">100 km</text>
-            </g>
-            <g className="map-north" transform={`translate(${VIEW_W - 26}, 26)`}>
-              <path d="M0 -11 L5 7 L0 4 L-5 7 Z" fill={COAST_INK} opacity={0.8} />
-              <text x={0} y={18} textAnchor="middle" className="map-scale-label">U</text>
-            </g>
-          </g>
-        )}
+        <image
+          href="/jawa-satelit-102.jpg"
+          x={0}
+          y={0}
+          width={SAT_W}
+          height={SAT_H}
+          preserveAspectRatio="none"
+        />
 
-        <g className="jawa-map__kabkota">
-          {kabPaths ? (
-            kabPaths.map((k) => {
-              const it = byKode.get(k.kode);
-              const kategori = it ? katOf(it) : null;
-              const val = it ? valOf(it) : null;
-              const fill = kategori ? CAT_FILL[kategori] ?? '#c9d4d2' : '#d7dedb';
-              const active = selectedKode ? normKode(selectedKode) === k.kode : false;
-              return (
-                <path
-                  key={k.kode}
-                  d={k.d}
-                  fill={fill}
-                  fillOpacity={isSat ? 0.68 : 0.92}
-                  stroke={
-                    isSat
-                      ? active
-                        ? '#ffffff'
-                        : 'rgba(255,255,255,0.72)'
-                      : active
-                        ? '#0f1c24'
-                        : 'rgba(251,250,245,0.62)'
-                  }
-                  strokeWidth={isSat ? (active ? 2.4 : 0.55) : active ? 1.8 : 0.45}
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                  className="kab-path"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (dragRef.current.moved) return;
-                    if (it && onSelect) onSelect(it);
-                  }}
-                >
-                  <title>
-                    {k.nama}
-                    {it
-                      ? ` — ${val == null ? '-' : val.toFixed(1)} µg/m³ · ${kategori ?? '-'}`
-                      : ' — data belum tersedia'}
-                  </title>
-                </path>
-              );
-            })
-          ) : (
-            <text x={VIEW_W / 2} y={VIEW_H / 2} textAnchor="middle" className="map-loading">
-              {failed ? 'Peta kabupaten/kota gagal dimuat.' : 'Memuat batas kabupaten/kota…'}
-            </text>
-          )}
-        </g>
+        {/* 119 Kab/Kota Polygons */}
+        {kabPaths.map((p) => {
+          const row = itemByKode.get(p.kode);
+          const val = row ? getRowValue(row, horizon) : null;
+          const kat = row ? getRowKategori(row, horizon) : null;
+          const st = getKategoriStyle(kat, val);
+          const fill = st ? st.fill : NO_DATA_FILL;
+          const isSelected = normalizedSelected === p.kode;
 
-        <g className="jawa-map__outline" aria-hidden="true">
-          {PROV_PATHS.map((d, i) => (
+          return (
             <path
-              key={i}
-              d={d}
+              key={p.kode}
+              d={p.d}
+              className="jawa-map__poly"
+              fill={fill}
+              fillOpacity={isSelected ? 0.88 : 0.68}
+              stroke={isSelected ? '#ffffff' : 'rgba(255,255,255,0.72)'}
+              strokeWidth={isSelected ? 2.4 : 0.75}
+              vectorEffect="non-scaling-stroke"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (justDraggedRef.current) return;
+                onSelectWilayah?.(p.kode);
+              }}
+            >
+              <title>
+                {row ? `${row.nama_kabkota}: ${formatPm25(val)} µg/m³ (${st?.nama ?? '—'})` : p.nama}
+              </title>
+            </path>
+          );
+        })}
+
+        {/* Province outline overlay */}
+        {provPaths.map((p) => (
+          <path
+            key={p.kode}
+            d={p.d}
+            fill="none"
+            stroke="rgba(255,255,255,0.55)"
+            strokeWidth={1.2}
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        ))}
+
+        {/* Highest PM2.5 pulse marker */}
+        {highestPoint && (
+          <g pointerEvents="none">
+            <circle
+              cx={highestPoint[0]}
+              cy={highestPoint[1]}
+              r={(vb.w / 1000) * 14}
               fill="none"
-              stroke={isSat ? 'rgba(255,255,255,0.55)' : COAST_INK}
-              strokeWidth={isSat ? 0.8 : variant === 'hero' ? 1.35 : 1.2}
-              strokeOpacity={0.9}
-              strokeLinejoin="round"
+              stroke="#ffffff"
+              strokeWidth={1.6}
+              vectorEffect="non-scaling-stroke"
+              opacity={0.85}
+            />
+            <circle
+              cx={highestPoint[0]}
+              cy={highestPoint[1]}
+              r={(vb.w / 1000) * 4.5}
+              fill="#c43d1e"
+              stroke="#ffffff"
+              strokeWidth={1.5}
               vectorEffect="non-scaling-stroke"
             />
-          ))}
-        </g>
-
-        {variant === 'detail' && !isSat && (
-          <g className="jawa-map__prov-labels" aria-hidden="true">
-            {PROVINCE_LABELS.map((p) => {
-              const [x, y] = project(p.lon, p.lat);
-              return (
-                <text key={p.text} x={x} y={y} textAnchor="middle" className="map-prov-label">
-                  {p.text}
-                </text>
-              );
-            })}
-          </g>
-        )}
-
-        {!isSat && (
-          <g className="jawa-map__top">
-            {topSorted.map((it, idx) => {
-              const [x, y] = project(it.longitude, it.latitude);
-              const val = valOf(it);
-              const kategori = katOf(it);
-              const showLabel = variant === 'detail' && idx < 2;
-              const anchor = x > VIEW_W - 190 ? 'end' : x < 170 ? 'start' : 'middle';
-              const label = it.nama_kabkota.replace(/^(Kabupaten|Kota) /, '');
-              const below = variant === 'detail' && idx === 1;
-              const boxX = anchor === 'end' ? -98 : anchor === 'start' ? 0 : -49;
-              const textX = anchor === 'end' ? -92 : anchor === 'start' ? 6 : -43;
-              const boxY = below ? 12 : -40;
-              const textY = below ? 25 : -27;
-              const lineY2 = below ? 12 : -20;
-              return (
-                <g key={it.kode_kabkota} className="map-top-point">
-                  <circle cx={x} cy={y} r={5} fill="#0f1c24" stroke="#fbfaf5" strokeWidth={2} />
-                  {showLabel && (
-                    <g transform={`translate(${x},${y})`}>
-                      <line x1={0} y1={below ? 6 : -6} x2={0} y2={lineY2} stroke="#0f1c24" strokeWidth={1.2} />
-                      <rect x={boxX} y={boxY} width={98} height={20} rx={4} fill="#0f1c24" />
-                      <text x={textX} y={textY} className="map-top-label">
-                        {label} · {val == null ? '-' : val.toFixed(0)}
-                      </text>
-                    </g>
-                  )}
-                  {idx === 0 && (
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={11}
-                      fill="none"
-                      stroke={kategori ? CAT_FILL[kategori] ?? '#c43d1e' : '#c43d1e'}
-                      strokeWidth={2}
-                      className="map-point__pulse"
-                    />
-                  )}
-                </g>
-              );
-            })}
           </g>
         )}
       </svg>
 
-      {interactive && (
-        <div className="jawa-map__controls">
+      {/* Zoom Controls */}
+      <div className="jawa-map__controls" aria-label="Kontrol zoom peta">
+        <button
+          type="button"
+          className="map-ctrl-btn"
+          aria-label="Perbesar peta"
+          onClick={() => zoomAt(0.75)}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          className="map-ctrl-btn"
+          aria-label="Perkecil peta"
+          onClick={() => zoomAt(1.33)}
+        >
+          −
+        </button>
+        {isModified && (
           <button
             type="button"
-            aria-label="Perbesar peta"
-            onClick={() => {
-              const cur = vbRef.current;
-              zoomAt(cur.x + cur.w / 2, cur.y + cur.h / 2, 1.4);
-            }}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            aria-label="Perkecil peta"
-            onClick={() => {
-              const cur = vbRef.current;
-              zoomAt(cur.x + cur.w / 2, cur.y + cur.h / 2, 1 / 1.4);
-            }}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            aria-label="Reset tampilan peta"
-            className={isMoved ? '' : 'is-hidden'}
-            onClick={() => setVb({ ...baseRef.current })}
+            className="map-ctrl-btn"
+            aria-label="Reset posisi peta"
+            title="Reset posisi peta"
+            onClick={resetView}
           >
             ⟲
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
-}
+};

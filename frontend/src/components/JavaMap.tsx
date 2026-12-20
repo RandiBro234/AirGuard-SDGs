@@ -10,6 +10,7 @@ import {
   getRowValue,
   normalizeKode,
 } from '../hooks/useLandingData';
+import { CategoryChip } from './Marks';
 
 type Ring = number[][];
 
@@ -140,12 +141,12 @@ function clampViewBox(vb: ViewBox, containerAspect: number): ViewBox {
 }
 
 const PROVINCE_LABELS: { nama: string; lon: number; lat: number }[] = [
-  { nama: 'Banten', lon: 106.1, lat: -6.45 },
-  { nama: 'DKI', lon: 106.84, lat: -6.18 },
-  { nama: 'Jawa Barat', lon: 107.62, lat: -6.95 },
-  { nama: 'Jawa Tengah', lon: 110.22, lat: -7.2 },
-  { nama: 'DIY', lon: 110.38, lat: -7.85 },
-  { nama: 'Jawa Timur', lon: 112.6, lat: -7.65 },
+  { nama: 'Banten', lon: 105.62, lat: -5.88 },
+  { nama: 'DKI Jakarta', lon: 106.85, lat: -5.78 },
+  { nama: 'Jawa Barat', lon: 107.6, lat: -8.02 },
+  { nama: 'Jawa Tengah', lon: 110.1, lat: -6.22 },
+  { nama: 'DIY', lon: 110.35, lat: -8.35 },
+  { nama: 'Jawa Timur', lon: 113.2, lat: -6.45 },
 ];
 
 interface JavaMapProps {
@@ -167,7 +168,16 @@ export const JavaMap: React.FC<JavaMapProps> = ({
   const [geoError, setGeoError] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const paperWrapRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [hovered, setHovered] = useState<{
+    kode: string;
+    nama: string;
+    val: number | null;
+    kat: string | null;
+    x: number;
+    y: number;
+  } | null>(null);
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 1200, h: 680 });
   const [vb, setVb] = useState<ViewBox>(() => computeInitialSatViewBox(1200, 680));
   const initialVbRef = useRef<ViewBox>(computeInitialSatViewBox(1200, 680));
@@ -447,154 +457,238 @@ export const JavaMap: React.FC<JavaMapProps> = ({
     const lonLines = [106, 108, 110, 112, 114];
     const latLines = [-6, -7, -8];
 
+    const handlePaperMove = (
+      e: React.MouseEvent<SVGPathElement>,
+      kode: string,
+      nama: string,
+      val: number | null,
+      kat: string | null
+    ) => {
+      const rect = paperWrapRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setHovered({
+        kode,
+        nama,
+        val,
+        kat,
+        x: Math.max(12, Math.min(rect.width - 12, e.clientX - rect.left)),
+        y: Math.max(12, e.clientY - rect.top),
+      });
+    };
+
+    const highestShort = highestRow
+      ? highestRow.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ')
+      : '';
+    const highestVal = highestRow ? getRowValue(highestRow, horizon) : null;
+
     return (
-      <svg
-        viewBox={`0 0 ${PAPER_W} ${PAPER_H}`}
-        role="img"
-        aria-label="Peta choropleth PM2.5 119 kabupaten/kota di Pulau Jawa"
-        style={{ width: '100%', height: 'auto' }}
+      <div
+        ref={paperWrapRef}
+        className="java-map-paper"
+        onMouseLeave={() => setHovered(null)}
       >
-        <rect x={0} y={0} width={PAPER_W} height={PAPER_H} fill="#d9e5e3" />
-
-        {/* Coordinate grid */}
-        {lonLines.map((lon) => {
-          const [gx] = projectPaper(lon, -7);
-          return (
-            <line
-              key={`lon-${lon}`}
-              x1={gx}
-              y1={0}
-              x2={gx}
-              y2={PAPER_H}
-              stroke="#0b2f36"
-              strokeOpacity={0.14}
-              strokeWidth={0.8}
-              strokeDasharray="3 4"
-            />
-          );
-        })}
-        {latLines.map((lat) => {
-          const [, gy] = projectPaper(109, lat);
-          return (
-            <line
-              key={`lat-${lat}`}
-              x1={0}
-              y1={gy}
-              x2={PAPER_W}
-              y2={gy}
-              stroke="#0b2f36"
-              strokeOpacity={0.14}
-              strokeWidth={0.8}
-              strokeDasharray="3 4"
-            />
-          );
-        })}
-
-        {/* Sea labels */}
-        <text
-          x={projectPaper(110.5, -5.95)[0]}
-          y={projectPaper(110.5, -5.95)[1]}
-          fontSize={10}
-          fontFamily="var(--font-mono)"
-          letterSpacing="0.18em"
-          fill="rgba(15,28,36,0.52)"
-          textAnchor="middle"
+        <svg
+          viewBox={`0 0 ${PAPER_W} ${PAPER_H}`}
+          role="img"
+          aria-label="Peta choropleth PM2.5 119 kabupaten/kota di Pulau Jawa"
+          style={{ width: '100%', height: 'auto' }}
         >
-          LAUT JAWA
-        </text>
-        <text
-          x={projectPaper(108.5, -8.55)[0]}
-          y={projectPaper(108.5, -8.55)[1]}
-          fontSize={10}
-          fontFamily="var(--font-mono)"
-          letterSpacing="0.18em"
-          fill="rgba(15,28,36,0.52)"
-          textAnchor="middle"
-        >
-          SAMUDRA HINDIA
-        </text>
+          <rect x={0} y={0} width={PAPER_W} height={PAPER_H} fill="#d9e5e3" />
 
-        {/* 119 Kabupaten/Kota choropleth */}
-        {kabPaths.map((p) => {
-          const row = itemByKode.get(p.kode);
-          const val = row ? getRowValue(row, horizon) : null;
-          const kat = row ? getRowKategori(row, horizon) : null;
-          const st = getKategoriStyle(kat, val);
-          const fill = st ? st.fill : NO_DATA_FILL;
-          return (
+          {/* Coordinate grid */}
+          {lonLines.map((lon) => {
+            const [gx] = projectPaper(lon, -7);
+            return (
+              <line
+                key={`lon-${lon}`}
+                x1={gx}
+                y1={0}
+                x2={gx}
+                y2={PAPER_H}
+                stroke="#0b2f36"
+                strokeOpacity={0.14}
+                strokeWidth={0.8}
+                strokeDasharray="3 4"
+              />
+            );
+          })}
+          {latLines.map((lat) => {
+            const [, gy] = projectPaper(109, lat);
+            return (
+              <line
+                key={`lat-${lat}`}
+                x1={0}
+                y1={gy}
+                x2={PAPER_W}
+                y2={gy}
+                stroke="#0b2f36"
+                strokeOpacity={0.14}
+                strokeWidth={0.8}
+                strokeDasharray="3 4"
+              />
+            );
+          })}
+
+          {/* Sea labels */}
+          <text
+            x={projectPaper(108.55, -5.92)[0]}
+            y={projectPaper(108.55, -5.92)[1]}
+            fontSize={10}
+            fontFamily="var(--font-mono)"
+            letterSpacing="0.18em"
+            fill="rgba(15,28,36,0.42)"
+            textAnchor="middle"
+            pointerEvents="none"
+          >
+            LAUT JAWA
+          </text>
+          <text
+            x={projectPaper(108.4, -8.62)[0]}
+            y={projectPaper(108.4, -8.62)[1]}
+            fontSize={10}
+            fontFamily="var(--font-mono)"
+            letterSpacing="0.18em"
+            fill="rgba(15,28,36,0.42)"
+            textAnchor="middle"
+            pointerEvents="none"
+          >
+            SAMUDRA HINDIA
+          </text>
+
+          {/* 119 Kabupaten/Kota choropleth */}
+          {kabPaths.map((p) => {
+            const row = itemByKode.get(p.kode);
+            const val = row ? getRowValue(row, horizon) : null;
+            const kat = row ? getRowKategori(row, horizon) : null;
+            const st = getKategoriStyle(kat, val);
+            const fill = st ? st.fill : NO_DATA_FILL;
+            const isAlertCat =
+              st?.nama === 'Tidak Sehat' ||
+              st?.nama === 'Sangat Tidak Sehat' ||
+              st?.nama === 'Berbahaya';
+            const isHovered = hovered?.kode === p.kode;
+            const baseOpacity = isAlertCat ? 0.94 : 0.56;
+            const activeOpacity = isAlertCat ? 1 : 0.8;
+
+            return (
+              <path
+                key={p.kode}
+                d={p.d}
+                className="java-map-paper__poly"
+                fill={fill}
+                fillOpacity={isHovered ? activeOpacity : baseOpacity}
+                stroke={isHovered ? '#102028' : '#ffffff'}
+                strokeWidth={isHovered ? 1.4 : 0.65}
+                onMouseEnter={(e) =>
+                  handlePaperMove(e, p.kode, row?.nama_kabkota ?? p.nama, val, st?.nama ?? null)
+                }
+                onMouseMove={(e) =>
+                  handlePaperMove(e, p.kode, row?.nama_kabkota ?? p.nama, val, st?.nama ?? null)
+                }
+                onMouseLeave={() => setHovered((curr) => (curr?.kode === p.kode ? null : curr))}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectWilayah?.(p.kode);
+                }}
+              >
+                <title>
+                  {row
+                    ? `${row.nama_kabkota}: ${formatPm25(val)} µg/m³ (${st?.nama ?? '—'})`
+                    : p.nama}
+                </title>
+              </path>
+            );
+          })}
+
+          {/* Province borders */}
+          {provPaths.map((p) => (
             <path
               key={p.kode}
               d={p.d}
-              fill={fill}
-              fillOpacity={0.92}
-              stroke="#ffffff"
-              strokeWidth={0.65}
-            >
-              <title>
-                {row ? `${row.nama_kabkota}: ${formatPm25(val)} µg/m³ (${st?.nama ?? '—'})` : p.nama}
-              </title>
-            </path>
-          );
-        })}
-
-        {/* Province borders */}
-        {provPaths.map((p) => (
-          <path
-            key={p.kode}
-            d={p.d}
-            fill="none"
-            stroke="#0b2f36"
-            strokeOpacity={0.42}
-            strokeWidth={1.1}
-            pointerEvents="none"
-          />
-        ))}
-
-        {/* Province labels with light halo */}
-        {PROVINCE_LABELS.map((lbl) => {
-          const [lx, ly] = projectPaper(lbl.lon, lbl.lat);
-          return (
-            <text
-              key={lbl.nama}
-              x={lx}
-              y={ly}
-              fontSize={9.5}
-              fontWeight={600}
-              textAnchor="middle"
-              fill="rgba(15,28,36,0.68)"
-              stroke="rgba(251,250,245,0.78)"
-              strokeWidth={3}
-              paintOrder="stroke"
-              pointerEvents="none"
-            >
-              {lbl.nama}
-            </text>
-          );
-        })}
-
-        {/* Highest region pulse */}
-        {highestPoint && (
-          <g pointerEvents="none">
-            <circle
-              cx={highestPoint[0]}
-              cy={highestPoint[1]}
-              r={12}
               fill="none"
-              stroke="#c43d1e"
-              strokeWidth={1.6}
-              className="map-pulse-ring"
+              stroke="#0b2f36"
+              strokeOpacity={0.38}
+              strokeWidth={1.0}
+              pointerEvents="none"
             />
-            <circle
-              cx={highestPoint[0]}
-              cy={highestPoint[1]}
-              r={4}
-              fill="#c43d1e"
-              stroke="#ffffff"
-              strokeWidth={1.4}
-            />
-          </g>
+          ))}
+
+          {/* Province labels placed outside polygons */}
+          {PROVINCE_LABELS.map((lbl) => {
+            const [lx, ly] = projectPaper(lbl.lon, lbl.lat);
+            return (
+              <text
+                key={lbl.nama}
+                x={lx}
+                y={ly}
+                fontSize={9}
+                fontWeight={600}
+                fontFamily="var(--font-mono)"
+                textAnchor="middle"
+                fill="rgba(15,28,36,0.58)"
+                stroke="rgba(217,229,227,0.85)"
+                strokeWidth={2.5}
+                paintOrder="stroke"
+                pointerEvents="none"
+              >
+                {lbl.nama}
+              </text>
+            );
+          })}
+
+          {/* Highest region pulse */}
+          {highestPoint && (
+            <g pointerEvents="none">
+              <circle
+                cx={highestPoint[0]}
+                cy={highestPoint[1]}
+                r={12}
+                fill="none"
+                stroke="#c43d1e"
+                strokeWidth={1.6}
+                className="map-pulse-ring"
+              />
+              <circle
+                cx={highestPoint[0]}
+                cy={highestPoint[1]}
+                r={4}
+                fill="#c43d1e"
+                stroke="#ffffff"
+                strokeWidth={1.4}
+              />
+            </g>
+          )}
+        </svg>
+
+        {highestRow && highestVal !== null && (
+          <div className="map-highest-callout" aria-live="polite">
+            <span className="map-highest-callout__dot" aria-hidden="true" />
+            <span>
+              Tertinggi: <strong>{highestShort}</strong>{' '}
+              <span className="mono">{formatPm25(highestVal)} µg/m³</span>
+            </span>
+          </div>
         )}
-      </svg>
+
+        {hovered && (
+          <div
+            className="map-hover-tip"
+            role="status"
+            style={{
+              left: hovered.x,
+              top: hovered.y,
+            }}
+          >
+            <div className="map-hover-tip__name">{hovered.nama}</div>
+            <div className="map-hover-tip__row">
+              <span className="mono" style={{ fontWeight: 600 }}>
+                {formatPm25(hovered.val)} µg/m³
+              </span>
+              <CategoryChip kategori={hovered.kat} fallbackValue={hovered.val} />
+            </div>
+          </div>
+        )}
+      </div>
     );
   }
 

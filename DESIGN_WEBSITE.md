@@ -208,13 +208,12 @@ Aturan:
 - State: hover ganti latar; `:focus-visible` outline 2 px `--teal` offset 2 px; disabled opasitas 0,5.
 
 ### 6.2 Navbar Landing
-- Sticky top 0, tinggi 68 px, latar putih 96% + blur 8 px, border bawah hairline.
-- Grid 3 kolom: brand kiri · link tengah · tombol `Buka Dashboard` kanan.
+- Sticky top 0, tinggi 68 px, latar putih 90% + blur kuat (`backdrop-filter: blur(14px)`), border bawah hairline.
+- Brand kiri · 5 link seksi di kanan (tanpa tombol `Buka Dashboard` di navbar agar tidak terjadi CTA ganda).
 - Link: `Ringkasan` (`#beranda`) · `Fitur` (`#fitur`) · `Dampak` (`#sdg`) · `Cara Kerja` (`#cara-kerja`) · `Notifikasi` (`#telegram`).
 - Perilaku: klik link = `scrollIntoView({ behavior: 'smooth', block: 'start' })` ke seksi ber-id, `preventDefault`, set link aktif (underline 2 px teal). Bukan navigasi ke halaman lain.
 - Setiap seksi `scroll-margin-top: 68px`; target mendarat tepat di bawah navbar.
-- **Mobile (<760 px):** navbar jadi 2 baris (brand + tombol, lalu link scroll horizontal); tinggi ±94 px; `scroll-margin-top: 104px`.
-- Klik `Buka Dashboard` → `/dashboard`.
+- **Mobile (<760 px):** navbar jadi 2 baris (brand di atas, lalu link scroll horizontal di bawah); tinggi ±94 px; `scroll-margin-top: 104px`.
 
 ### 6.3 Tab/pill horizon `.map-tabs`
 - Kontainer pill `#f1f5f4`, border hairline, padding 4 px.
@@ -263,20 +262,23 @@ Aturan:
 Satu halaman, 5 seksi + footer. Navigasi hanya scroll di dalam halaman. Tiap seksi minimal satu viewport di bawah navbar; saat diklik, hanya seksi itu yang memenuhi layar (seksi berikutnya tidak mengintip).
 
 ### 7.1 Hero — `#beranda` ("Ringkasan")
-Editorial terpusat dengan satu fokus (tanpa border kiri merah, tanpa gradien latar, tanpa kartu pembungkus peta, tanpa overlay di atas peta). Latar putih `--surface`, border bawah hairline, `min-height: calc(100svh - 68px)`, `padding-block: clamp(56px, 8vh, 88px)`.
-- **Blok narasi terpusat (`max-width: 720px; margin-inline: auto; text-align: center`):**
-  - Baris status (teks mono uppercase kecil tanpa pill/border): `Data live · Pulau Jawa · 6 provinsi · 119 kab/kota` (fallback: `Pratinjau data · …`, stale: `Data per <tanggal> · …`).
-  - Judul `<h1>`: `Prediksi PM2.5 untuk 119 kabupaten/kota.` (Plus Jakarta Sans 600, `clamp(2.4rem, 4.2vw, 3.6rem)`, line-height 1.08, tracking `-0.04em`, tanpa aksen merah).
-  - Lead 1 kalimat: `Peringatan dini H+1 dan H+2 untuk Pulau Jawa, diperbarui pukul 06:00 WIB dengan ambang BMKG/ISPU.` (`15 px`, `--muted`, `max-width: 440px`).
-  - Aksi: `Buka peta wilayah` (solid teal, ke `/dashboard`) + `Cara kerja` (ghost, scroll ke `#cara-kerja`), gap `10 px`.
-  - Strip info tipis satu baris (tanpa border atas-bawah, dipisah `·`): `Rata-rata H+1 <nilai> µg/m³ · <jumlah> wilayah waspada H+1 · Data per <tanggal>` (warna `--alert` hanya pada angka waspada bila `> 0`; di mobile menjadi 1 kolom rata tengah).
-  - Catatan kecil (`12 px --faint`): `Estimasi model, bukan klaim medis. Data Open-Meteo grid atmosfer (~40 km).`
-- **Peta & ringkasan di bawah narasi (`margin-top: 40px`):**
-  - Header 1 baris: judul horizon (`Aktual · Hari Ini` / `Besok · H+1` / `Lusa · H+2`) + tanggal mono + kontrol `.map-tabs` (`Aktual` / `Besok · H+1` / `Lusa · H+2`).
-  - Peta choropleth 119 kab/kota (`JavaMap mode="paper"`) lebar penuh container tanpa border/radius/shadow pembungkus.
-  - Legenda rata kiri di bawah peta (`10 px` mono, tanpa latar kartu): 5 titik warna kategori BMKG/ISPU + jumlah wilayah sesuai horizon + `AMBANG 55,4 µg/m³`.
-  - Top 3 wilayah tertinggi di bawah legenda dalam 3 kolom teks ringkas (nomor `01–03`, nama singkat, nilai + `CategoryChip`), ikut berubah sesuai horizon.
-- Data: `/api/overview`, `/api/ews?horizon=1`. Fallback: data pratinjau + label `Pratinjau data`.
+Latar putih `--surface`, border bawah hairline, tinggi `min-height: calc(100svh - 68px)`. Container `max-width: 1200px`; desktop `≥1024 px` memakai grid 2 kolom (`5fr` kiri teks / `7fr` kanan MapCard), tanpa border kiri merah, tanpa gradien latar, dan seluruh konten utama terlihat tanpa scroll di `1440×900`.
+- **Kolom kiri (rata kiri):**
+  - Eyebrow mono kecil + dot hijau berdenyut: `EARLY WARNING · PULAU JAWA · 119 KAB/KOTA` (fallback: `PRATINJAU DATA · …`; bila data tertinggal `isDataStale`: badge `DATA BELUM DIPERBARUI · <tanggal>`).
+  - Judul `<h1>`: `Tahu kualitas udara besok, sebelum keluar rumah.` (`clamp(2.25rem, 3.6vw, 3.35rem)`, minimum `2.25rem` di mobile, weight 700, line-height 1.08, tracking `-0.02em`, `text-wrap: balance`, tanpa aksen merah).
+  - Subteks: `Prediksi PM2.5 harian per kabupaten/kota, diperbarui setiap pukul 06:00 WIB, dibandingkan dengan ambang BMKG/ISPU.` (`--muted`, `max-width: 460px`).
+  - Tiga KPI card (`KpiCard`): angka `32–36 px` mono `tabular-nums`, label kecil di bawah angka, tombol tooltip `?` (`> 55,4 µg/m³ = Tidak Sehat`):
+    - `Rata-rata <horizon>` (µg/m³)
+    - `Wilayah waspada <horizon>` (angka `--alert` bila `> 0`)
+    - `Wilayah dipantau` (`119`, disertai `Data per <tanggal>`)
+  - CTA tunggal: `Buka Dashboard` (solid teal, `/dashboard`) + tombol teks `Lihat cara kerja` (smooth-scroll ke `#cara-kerja`).
+  - Catatan (`12 px --faint`): `Estimasi model dari data Open-Meteo (grid ~40 km), bukan klaim medis.`
+- **Kolom kanan (`MapCard`):**
+  - Kartu radius `20 px`, border `1 px --line`, shadow halus, latar `--surface`. Header: judul horizon + tanggal mono + segmented control `.map-tabs` (`Aktual` | `Besok · H+1` | `Lusa · H+2`).
+  - Peta choropleth 119 kab/kota (`JavaMap mode="paper"`): kategori alert (`Tidak Sehat` ke atas) beropasitas kuat, `Baik`/`Sedang` beropasitas lebih lembut namun tetap berwarna; label provinsi di luar poligon; hover tooltip menampilkan nama kab/kota, nilai µg/m³, dan badge kategori; marker pulse pada wilayah tertinggi + callout `Tertinggi: <nama> <nilai> µg/m³`; transisi `fill 300ms ease` saat ganti horizon.
+  - Legend ringkas di bawah peta (5 kategori + jumlah sesuai horizon + `AMBANG 55,4 µg/m³`).
+  - Strip `TopRegions`: 3 baris kompak (nomor `01–03`, nama singkat, nilai, `CategoryChip`), ikut berubah sesuai horizon.
+- Data: `/api/overview`, `/api/ews?horizon=1`. Fallback: data pratinjau + label `PRATINJAU DATA`.
 
 ### 7.2 Fitur — `#fitur`
 - Judul: `Satu platform, dari prediksi sampai tindakan.` + lead: `Setiap fitur menjawab pertanyaan berbeda: apa kondisi sekarang, apa yang mungkin terjadi besok, seberapa andal modelnya, dan harus berbuat apa.`

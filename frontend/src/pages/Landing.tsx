@@ -42,6 +42,170 @@ function scrollToSection(id: SectionId) {
   el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
+interface KpiCardProps {
+  value: string;
+  unit?: string;
+  label: string;
+  sub?: string;
+  isAlert?: boolean;
+  tooltipText?: string;
+  delayMs?: number;
+}
+
+const KpiCard: React.FC<KpiCardProps> = ({
+  value,
+  unit,
+  label,
+  sub,
+  isAlert,
+  tooltipText,
+  delayMs = 0,
+}) => {
+  const [tipOpen, setTipOpen] = useState(false);
+
+  return (
+    <div
+      className="hero-kpi-card hero-anim"
+      style={{ animationDelay: `${delayMs}ms` }}
+      onMouseLeave={() => setTipOpen(false)}
+    >
+      <div className="hero-kpi-card__top">
+        <div className={`hero-kpi-card__val mono${isAlert ? ' is-alert' : ''}`}>
+          {value}
+          {unit && <span className="hero-kpi-card__unit">{unit}</span>}
+        </div>
+        {tooltipText && (
+          <div className="hero-kpi-tip-wrap">
+            <button
+              type="button"
+              className="hero-kpi-tip-btn"
+              aria-label={`Info ambang ${label}: ${tooltipText}`}
+              aria-expanded={tipOpen}
+              title={tooltipText}
+              onClick={() => setTipOpen((v) => !v)}
+              onFocus={() => setTipOpen(true)}
+              onBlur={() => setTipOpen(false)}
+            >
+              ?
+            </button>
+            {tipOpen && (
+              <div className="hero-kpi-popover" role="tooltip">
+                {tooltipText}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="hero-kpi-card__label">{label}</div>
+      {sub && <div className="hero-kpi-card__sub mono">{sub}</div>}
+    </div>
+  );
+};
+
+interface TopRegionsProps {
+  rows: ReturnType<typeof useLandingData>['ews']['items'];
+  horizon: HorizonKey;
+}
+
+const TopRegions: React.FC<TopRegionsProps> = ({ rows, horizon }) => (
+  <div className="hero-top3-strip" aria-label="Tiga wilayah PM2.5 tertinggi">
+    <div className="hero-top3-strip__head">
+      Top 3 wilayah ({horizon === 'd0' ? 'Aktual' : horizon === 'd1' ? 'H+1' : 'H+2'})
+    </div>
+    <div className="hero-top3-list">
+      {rows.map((row, idx) => {
+        const val = getRowValue(row, horizon);
+        const kat = getRowKategori(row, horizon);
+        const shortName = row.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ');
+        return (
+          <div key={row.kode_kabkota} className="hero-top3-item">
+            <span className="hero-top3-item__rank mono">0{idx + 1}</span>
+            <span className="hero-top3-item__name" title={row.nama_kabkota}>
+              {shortName}
+            </span>
+            <span className="hero-top3-item__val mono">{formatPm25(val)} µg/m³</span>
+            <CategoryChip kategori={kat} fallbackValue={val} />
+          </div>
+        );
+      })}
+    </div>
+  </div>
+);
+
+interface MapCardProps {
+  items: ReturnType<typeof useLandingData>['ews']['items'];
+  horizon: HorizonKey;
+  onChangeHorizon: (h: HorizonKey) => void;
+  horizonHeading: string;
+  horizonDate: string | null | undefined;
+  activeDist: Record<string, number>;
+  top3Rows: ReturnType<typeof useLandingData>['ews']['items'];
+}
+
+const MapCard: React.FC<MapCardProps> = ({
+  items,
+  horizon,
+  onChangeHorizon,
+  horizonHeading,
+  horizonDate,
+  activeDist,
+  top3Rows,
+}) => (
+  <div className="hero-map-card hero-anim" style={{ animationDelay: '160ms' }}>
+    <div className="hero-map-card__head">
+      <div>
+        <div className="eyebrow">Peta Risiko · {formatTanggalPendek(horizonDate)}</div>
+        <h2 className="hero-map-card__title">{horizonHeading}</h2>
+      </div>
+
+      <div className="map-tabs hero-horizon-tabs" role="group" aria-label="Pilih horizon peta">
+        <button
+          type="button"
+          className={`map-tabs__btn${horizon === 'd0' ? ' is-active' : ''}`}
+          onClick={() => onChangeHorizon('d0')}
+        >
+          Aktual
+        </button>
+        <button
+          type="button"
+          className={`map-tabs__btn${horizon === 'd1' ? ' is-active' : ''}`}
+          onClick={() => onChangeHorizon('d1')}
+        >
+          Besok · H+1
+        </button>
+        <button
+          type="button"
+          className={`map-tabs__btn${horizon === 'd2' ? ' is-active' : ''}`}
+          onClick={() => onChangeHorizon('d2')}
+        >
+          Lusa · H+2
+        </button>
+      </div>
+    </div>
+
+    <div className="hero-map-stage">
+      <JavaMap mode="paper" items={items} horizon={horizon} />
+    </div>
+
+    <div className="hero-map-meta">
+      <div className="hero-legend">
+        {BMKG_CATEGORIES.map((cat) => (
+          <span key={cat.nama} className="hero-legend__item">
+            <span className="hero-legend__dot" style={{ background: cat.fill }} />
+            <span>{cat.nama}</span>
+            <span className="hero-legend__count">({formatInt(activeDist[cat.nama] ?? 0)})</span>
+          </span>
+        ))}
+      </div>
+      <span className="hero-legend__threshold">
+        AMBANG 55,4 <span style={{ textTransform: 'none' }}>µg/m³</span>
+      </span>
+    </div>
+
+    <TopRegions rows={top3Rows} horizon={horizon} />
+  </div>
+);
+
 export const Landing: React.FC = () => {
   const { isFallback, overview, ews } = useLandingData();
   const [horizon, setHorizon] = useState<HorizonKey>('d1');
@@ -69,23 +233,24 @@ export const Landing: React.FC = () => {
 
   const stale = !isFallback && isDataStale(overview.tanggal_h1);
 
-  const avgH1 = useMemo(() => {
+  const horizonAvg = useMemo(() => {
     const vals = ews.items
-      .map((r) => r.pm25_h1)
+      .map((r) => getRowValue(r, horizon))
       .filter((v): v is number => v !== null && v !== undefined);
     if (!vals.length) return 44.2;
     return vals.reduce((a, b) => a + b, 0) / vals.length;
-  }, [ews.items]);
+  }, [ews.items, horizon]);
 
-  const alertCountH1 = useMemo(() => {
-    const dist = overview.distribusi_h1;
+  const activeDist = useMemo(() => getDistribusi(overview, horizon), [overview, horizon]);
+
+  const horizonAlertCount = useMemo(() => {
     const fromDist =
-      (dist['Tidak Sehat'] ?? 0) +
-      (dist['Sangat Tidak Sehat'] ?? 0) +
-      (dist['Berbahaya'] ?? 0);
-    if (fromDist > 0 || Object.keys(dist).length > 0) return fromDist;
-    return ews.items.filter((r) => (r.pm25_h1 ?? 0) > 55.4).length;
-  }, [overview.distribusi_h1, ews.items]);
+      (activeDist['Tidak Sehat'] ?? 0) +
+      (activeDist['Sangat Tidak Sehat'] ?? 0) +
+      (activeDist['Berbahaya'] ?? 0);
+    if (fromDist > 0 || Object.keys(activeDist).length > 0) return fromDist;
+    return ews.items.filter((r) => (getRowValue(r, horizon) ?? 0) > 55.4).length;
+  }, [activeDist, ews.items, horizon]);
 
   const horizonDate = useMemo(() => {
     if (horizon === 'd0') return ews.tanggal_observasi || overview.tanggal_akhir;
@@ -96,13 +261,15 @@ export const Landing: React.FC = () => {
   const horizonHeading =
     horizon === 'd0' ? 'Aktual · Hari Ini' : horizon === 'd1' ? 'Besok · H+1' : 'Lusa · H+2';
 
+  const horizonShort = horizon === 'd0' ? 'Aktual' : horizon === 'd1' ? 'H+1' : 'H+2';
+
   const top3Rows = useMemo(() => {
     return [...ews.items]
       .sort((a, b) => (getRowValue(b, horizon) ?? -1) - (getRowValue(a, horizon) ?? -1))
       .slice(0, 3);
   }, [ews.items, horizon]);
 
-  const activeDist = useMemo(() => getDistribusi(overview, horizon), [overview, horizon]);
+  const dataDate = ews.tanggal_observasi || overview.tanggal_akhir;
 
   const previewRow = useMemo(() => {
     return ews.items[0] ?? overview.top_h1[0];
@@ -145,147 +312,96 @@ export const Landing: React.FC = () => {
               </a>
             ))}
           </nav>
-
-          <div className="landing-nav__cta">
-            <a href="/dashboard" className="btn btn--solid btn--sm">
-              Buka Dashboard
-            </a>
-          </div>
         </div>
       </header>
 
       <main>
         {/* Seksi 1: Hero */}
         <section id="beranda" className="landing-section landing-section--hero">
-          <div className="container hero-editorial">
-            <div className="hero-intro">
-              <div className="hero-status">
-                {isFallback
-                  ? 'Pratinjau data · Pulau Jawa · 6 provinsi · 119 kab/kota'
-                  : stale
-                  ? `Data per ${formatTanggalPendek(overview.tanggal_akhir)} · Pulau Jawa · 6 provinsi · 119 kab/kota`
-                  : 'Data live · Pulau Jawa · 6 provinsi · 119 kab/kota'}
+          <div className="hero-container hero-split">
+            <div className="hero-left">
+              <div className="hero-eyebrow-row hero-anim" style={{ animationDelay: '0ms' }}>
+                <span className="hero-eyebrow">
+                  <span
+                    className={`hero-eyebrow__dot${
+                      isFallback ? ' is-preview' : stale ? ' is-stale' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isFallback
+                      ? 'PRATINJAU DATA · PULAU JAWA · 119 KAB/KOTA'
+                      : 'EARLY WARNING · PULAU JAWA · 119 KAB/KOTA'}
+                  </span>
+                </span>
+                {stale && (
+                  <span className="hero-stale-badge">
+                    DATA BELUM DIPERBARUI · {formatTanggalPendek(dataDate)}
+                  </span>
+                )}
               </div>
 
-              <h1 className="hero-title">Prediksi PM2.5 untuk 119 kabupaten/kota.</h1>
+              <h1 className="hero-title hero-anim" style={{ animationDelay: '80ms' }}>
+                Tahu kualitas udara besok, sebelum keluar rumah.
+              </h1>
 
-              <p className="hero-lead">
-                Peringatan dini H+1 dan H+2 untuk Pulau Jawa, diperbarui pukul 06:00 WIB dengan
-                ambang BMKG/ISPU.
+              <p className="hero-lead hero-anim" style={{ animationDelay: '160ms' }}>
+                Prediksi PM2.5 harian per kabupaten/kota, diperbarui setiap pukul 06:00 WIB,
+                dibandingkan dengan ambang BMKG/ISPU.
               </p>
 
-              <div className="hero-actions">
+              <div className="hero-kpis">
+                <KpiCard
+                  value={formatPm25(horizonAvg, 1)}
+                  unit="µg/m³"
+                  label={`Rata-rata ${horizonShort}`}
+                  tooltipText="Ambang > 55,4 µg/m³ = Tidak Sehat (BMKG/ISPU)."
+                  delayMs={240}
+                />
+                <KpiCard
+                  value={formatInt(horizonAlertCount)}
+                  label={`Wilayah waspada ${horizonShort}`}
+                  isAlert={horizonAlertCount > 0}
+                  tooltipText="Jumlah kabupaten/kota dengan PM2.5 > 55,4 µg/m³ (Tidak Sehat ke atas)."
+                  delayMs={320}
+                />
+                <KpiCard
+                  value={formatInt(overview.total_wilayah)}
+                  label="Wilayah dipantau"
+                  sub={`Data per ${formatTanggalPendek(dataDate)}`}
+                  delayMs={400}
+                />
+              </div>
+
+              <div className="hero-actions hero-anim" style={{ animationDelay: '320ms' }}>
                 <a href="/dashboard" className="btn btn--solid btn--lg">
-                  Buka peta wilayah
+                  Buka Dashboard
                   <ArrowRightIcon size={16} />
                 </a>
                 <a
                   href="#cara-kerja"
-                  className="btn btn--ghost btn--lg"
+                  className="hero-text-link"
                   onClick={(e) => handleNavClick(e, 'cara-kerja')}
                 >
-                  Cara kerja
+                  Lihat cara kerja
                 </a>
               </div>
 
-              <div className="hero-strip">
-                <span>
-                  Rata-rata H+1 <strong className="mono">{formatPm25(avgH1, 1)}</strong> µg/m³
-                </span>
-                <span className="hero-strip__sep" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  <strong className={`mono${alertCountH1 > 0 ? ' hero-strip__alert' : ''}`}>
-                    {formatInt(alertCountH1)}
-                  </strong>{' '}
-                  wilayah waspada H+1
-                </span>
-                <span className="hero-strip__sep" aria-hidden="true">
-                  ·
-                </span>
-                <span>
-                  Data per <strong className="mono">{formatTanggalPendek(overview.tanggal_akhir)}</strong>
-                </span>
-              </div>
-
-              <p className="hero-note">
-                Estimasi model, bukan klaim medis. Data Open-Meteo grid atmosfer (~40 km).
+              <p className="hero-note hero-anim" style={{ animationDelay: '400ms' }}>
+                Estimasi model dari data Open-Meteo (grid ~40 km), bukan klaim medis.
               </p>
             </div>
 
-            <div className="hero-map-wrap">
-              <div className="hero-map-head">
-                <div className="hero-map-head__info">
-                  <span className="hero-map-head__title">{horizonHeading}</span>
-                  <span className="hero-map-head__date mono">
-                    {formatTanggalPendek(horizonDate)}
-                  </span>
-                </div>
-
-                <div className="map-tabs hero-horizon-tabs" role="group" aria-label="Pilih horizon peta">
-                  <button
-                    type="button"
-                    className={`map-tabs__btn${horizon === 'd0' ? ' is-active' : ''}`}
-                    onClick={() => setHorizon('d0')}
-                  >
-                    Aktual
-                  </button>
-                  <button
-                    type="button"
-                    className={`map-tabs__btn${horizon === 'd1' ? ' is-active' : ''}`}
-                    onClick={() => setHorizon('d1')}
-                  >
-                    Besok · H+1
-                  </button>
-                  <button
-                    type="button"
-                    className={`map-tabs__btn${horizon === 'd2' ? ' is-active' : ''}`}
-                    onClick={() => setHorizon('d2')}
-                  >
-                    Lusa · H+2
-                  </button>
-                </div>
-              </div>
-
-              <div className="hero-map-canvas">
-                <JavaMap mode="paper" items={ews.items} horizon={horizon} />
-              </div>
-
-              <div className="hero-map-meta">
-                <div className="hero-legend">
-                  {BMKG_CATEGORIES.map((cat) => (
-                    <span key={cat.nama} className="hero-legend__item">
-                      <span className="hero-legend__dot" style={{ background: cat.fill }} />
-                      <span>{cat.nama}</span>
-                      <span className="hero-legend__count">
-                        ({formatInt(activeDist[cat.nama] ?? 0)})
-                      </span>
-                    </span>
-                  ))}
-                </div>
-                <span className="hero-legend__threshold">
-                  AMBANG 55,4 <span style={{ textTransform: 'none' }}>µg/m³</span>
-                </span>
-              </div>
-
-              <div className="hero-top3-row" aria-label="Tiga wilayah PM2.5 tertinggi">
-                {top3Rows.map((row, idx) => {
-                  const val = getRowValue(row, horizon);
-                  const kat = getRowKategori(row, horizon);
-                  const shortName = row.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ');
-                  return (
-                    <div key={row.kode_kabkota} className="hero-top3-col">
-                      <span className="hero-top3-col__rank mono">0{idx + 1}</span>
-                      <span className="hero-top3-col__name" title={row.nama_kabkota}>
-                        {shortName}
-                      </span>
-                      <span className="hero-top3-col__val mono">{formatPm25(val)} µg/m³</span>
-                      <CategoryChip kategori={kat} fallbackValue={val} />
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="hero-right">
+              <MapCard
+                items={ews.items}
+                horizon={horizon}
+                onChangeHorizon={setHorizon}
+                horizonHeading={horizonHeading}
+                horizonDate={horizonDate}
+                activeDist={activeDist}
+                top3Rows={top3Rows}
+              />
             </div>
           </div>
         </section>

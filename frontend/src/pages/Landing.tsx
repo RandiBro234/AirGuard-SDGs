@@ -312,6 +312,12 @@ export const Landing: React.FC = () => {
               </a>
             ))}
           </nav>
+
+          <div className="landing-nav__cta">
+            <a href="/dashboard" className="btn btn--solid btn--sm">
+              Buka Dashboard
+            </a>
+          </div>
         </div>
       </header>
 

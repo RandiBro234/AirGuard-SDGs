@@ -209,11 +209,12 @@ Aturan:
 
 ### 6.2 Navbar Landing
 - Sticky top 0, tinggi 68 px, latar putih 90% + blur kuat (`backdrop-filter: blur(14px)`), border bawah hairline.
-- Brand kiri · 5 link seksi di kanan (tanpa tombol `Buka Dashboard` di navbar agar tidak terjadi CTA ganda).
+- Grid 3 kolom: brand kiri · 5 link seksi di tengah · tombol `Buka Dashboard` di kanan.
 - Link: `Ringkasan` (`#beranda`) · `Fitur` (`#fitur`) · `Dampak` (`#sdg`) · `Cara Kerja` (`#cara-kerja`) · `Notifikasi` (`#telegram`).
 - Perilaku: klik link = `scrollIntoView({ behavior: 'smooth', block: 'start' })` ke seksi ber-id, `preventDefault`, set link aktif (underline 2 px teal). Bukan navigasi ke halaman lain.
 - Setiap seksi `scroll-margin-top: 68px`; target mendarat tepat di bawah navbar.
-- **Mobile (<760 px):** navbar jadi 2 baris (brand di atas, lalu link scroll horizontal di bawah); tinggi ±94 px; `scroll-margin-top: 104px`.
+- **Mobile (<760 px):** navbar jadi 2 baris (brand + tombol `Buka Dashboard` di atas, lalu link scroll horizontal di bawah); tinggi ±94 px; `scroll-margin-top: 104px`.
+- Klik `Buka Dashboard` → `/dashboard`.
 
 ### 6.3 Tab/pill horizon `.map-tabs`
 - Kontainer pill `#f1f5f4`, border hairline, padding 4 px.

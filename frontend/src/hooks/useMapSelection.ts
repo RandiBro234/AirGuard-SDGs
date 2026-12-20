@@ -18,8 +18,8 @@ function serializeHorizonParam(h: HorizonKey): string {
 }
 
 function parseBasemapParam(raw: string | null): BasemapMode {
-  if (raw === 'gelap' || raw === 'satelit' || raw === 'terang') return raw;
-  return 'terang';
+  if (raw === 'gelap' || raw === 'terang' || raw === 'satelit') return raw;
+  return 'satelit';
 }
 
 export interface MapSelectionState {
@@ -79,7 +79,7 @@ export function useMapSelection(syncUrl = true): MapSelectionState {
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
     else params.delete('q');
 
-    if (basemap !== 'terang') params.set('basemap', basemap);
+    if (basemap !== 'satelit') params.set('basemap', basemap);
     else params.delete('basemap');
 
     const nextQs = params.toString();

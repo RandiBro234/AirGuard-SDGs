@@ -397,7 +397,7 @@ export const JavaMap: React.FC<JavaMapProps> = ({
   horizon,
   selectedKode,
   onSelectWilayah,
-  basemap = 'terang',
+  basemap = 'satelit',
   activeProvince = '',
   activeCategories,
   highlightRegister,
@@ -1181,14 +1181,14 @@ export const JavaMap: React.FC<JavaMapProps> = ({
           basemap={basemap}
         />
 
-        {/* Selected polygon raised to top with 3px #0B1F2A outline + subtle glow */}
+        {/* Selected polygon raised to top with crisp highlight + subtle glow */}
         {selectedPath && (
           <path
             d={selectedPath.d}
             className="jawa-map__selected-poly"
             fill={selectedFillInfo.fill}
-            fillOpacity={Math.min(0.96, selectedFillInfo.opacity + 0.05)}
-            stroke="#0B1F2A"
+            fillOpacity={Math.min(0.96, selectedFillInfo.opacity + 0.06)}
+            stroke={basemap === 'satelit' ? '#ffffff' : '#0B1F2A'}
             strokeWidth={3}
             vectorEffect="non-scaling-stroke"
             pointerEvents="none"

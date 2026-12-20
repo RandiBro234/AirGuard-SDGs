@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export const API_BASE: string =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ||
-  'http://127.0.0.1:8000';
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
 
 export const CHAT_ENABLED: boolean =
   String(import.meta.env.VITE_CHAT_ENABLED ?? 'false').toLowerCase() === 'true';
@@ -192,6 +191,38 @@ export function getTodayWibIso(): string {
 export function isDataStale(tanggalH1: string | null | undefined): boolean {
   if (!tanggalH1) return false;
   return tanggalH1 < getTodayWibIso();
+}
+
+export function getStaleDaysCount(tanggalObservasi: string | null | undefined): number {
+  const obsParts = parseIsoParts(tanggalObservasi);
+  const todayParts = parseIsoParts(getTodayWibIso());
+  if (!obsParts || !todayParts) return 0;
+  const obsMs = Date.UTC(obsParts[0], obsParts[1] - 1, obsParts[2]);
+  const todayMs = Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]);
+  return Math.max(0, Math.round((todayMs - obsMs) / 86_400_000));
+}
+
+const CATEGORY_BOUNDS: Record<KategoriName, [number, number]> = {
+  Baik: [0, 15.5],
+  Sedang: [15.5, 55.4],
+  'Tidak Sehat': [55.4, 150.4],
+  'Sangat Tidak Sehat': [150.4, 250.4],
+  Berbahaya: [250.4, 400.4],
+};
+
+export function getCategoryFill(
+  nama: string | null | undefined,
+  value: number | null | undefined
+): { fill: string; opacity: number } {
+  const st = getKategoriStyle(nama, value);
+  if (!st) return { fill: NO_DATA_FILL, opacity: 0.75 };
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return { fill: st.fill, opacity: 0.78 };
+  }
+  const [lo, hi] = CATEGORY_BOUNDS[st.nama];
+  const t = Math.max(0, Math.min(1, (value - lo) / Math.max(1, hi - lo)));
+  const opacity = Number((0.55 + t * 0.4).toFixed(3));
+  return { fill: st.fill, opacity };
 }
 
 export function formatPm25(val: number | null | undefined, decimals = 1): string {

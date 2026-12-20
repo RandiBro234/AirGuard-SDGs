@@ -43,7 +43,7 @@ Catatan: jika source frontend lain masih ada di repo, anggap belum ada — bangu
 - PostgreSQL di `localhost:5435`, database `airguard`.
 - `/api/health` → `{ "status": "ok", "database": "connected" }`.
 - CORS sudah diatur di `backend/main.py`.
-- Frontend memakai base URL dari `import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'`.
+- Frontend memanggil API lewat path relatif `/api/*` (same-origin). Vite dev/preview mem-proxy `/api` ke `http://127.0.0.1:8000` (`vite.config.ts`); override lewat `VITE_API_URL` bila API beda origin.
 
 ### 0.5 Perintah kerja
 ```powershell
@@ -326,21 +326,20 @@ Muatan harus muat dalam satu viewport (target tinggi total konten ≤ ±790 px d
 
 ## 8. Dashboard
 
-Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke `/`), 5 tab, pill status `DATA LIVE · <TANGGAL>` (atau `PRATINJAU`/`DATA TERTUNDA`), tautan `Telegram`. Tab aktif memakai underline teal dan disimpan di URL hash (`#analisis`, `#proyeksi`, `#evaluasi`, `#wilayah`; tanpa hash = Peta).
+Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke `/`), 5 tab, status `DATA LIVE · <TANGGAL>` (saat fresh) atau `API TERPUTUS`, tautan `Telegram`. Peringatan data tertunda hanya tampil satu kali melalui banner tipis `.stale-banner` (dapat di-dismiss per sesi via `sessionStorage`; kuning untuk 1–2 hari, merah untuk >2 hari) dan badge kecil `Tertunda` di sisi `TimeToggle`. Tab aktif memakai underline teal dan disimpan di URL hash (`#analisis`, `#proyeksi`, `#evaluasi`, `#wilayah`; tanpa hash = Peta).
 
 ### 8.1 Tab 1 — Peta
-- Peta satelit layar penuh (`calc(100svh - 68px)`, min-height 560 px), citra `jawa-satelit-102.jpg` (bbox `102.0–117.5 BT`, `-11.2–-3.6 LS`) + poligon 119 kab/kota.
-- Proyeksi peta (basemap kertas): linear lon/lat pada bbox `105.0–114.8 BT`, `-8.9–-5.62 LS`, padding 10, lebar viewBox 1000; skala lat dikali `cos(7.3°)`. Basemap satelit memakai bbox citra dan mode "cover" (penuhi kanvas, tetap bisa digeser di dalam citra).
-- Elemen mengambang:
-  - Kiri atas: kontrol horizon `AKTUAL` / `BESOK` / `LUSA` + tanggal.
-  - Kanan atas: tombol `Tampilkan Top 5` / `Sembunyikan Top 5`.
-  - Kanan bawah: kontrol zoom `+ − ⟲`.
-  - Kiri bawah: panel Top 5 + legenda 5 kategori + jumlah per kategori (dari `/api/overview`).
-  - Bawah tengah: disclaimer `Data PM2.5: Open-Meteo (model grid CAMS ~40 km). Kategori: BMKG/ISPU. Bukan klaim medis.`
-  - Kanan atas (jika wilayah dipilih): panel detail wilayah.
-- Interaksi: drag geser, wheel zoom (abaikan `ctrlKey`), klik kab/kota → detail, klik laut/kosong → tutup, ganti horizon → reset pilihan. Deep link `?kode=33.19` atau state pilihan saat pindah dari tabel membuka detail wilayah.
-- Panel detail berisi: horizon+tanggal, `nama_kabkota`, `provinsi`, nilai µg/m³ + chip kategori, rentang ambang kategori, `rekomendasi_h1`/`rekomendasi_h2` (atau rekomendasi kategori untuk Aktual), `wind_speed_10m`, `penduduk`, `zona_klaster`, dan 3 baris Aktual/H+1/H+2 dengan nilai + chip.
-- Mobile: horizon melebar penuh di atas; Top 5 jadi panel bawah; kontrol zoom pindah kanan atas di bawah horizon; disclaimer disembunyikan (tetap ada di catatan lain); detail mengambang penuh lebar.
+- **Basemap & proyeksi:** 3 pilihan basemap (`Terang | Gelap | Satelit`) di kanan atas, default **`Terang`** (vektor minimalis laut pucat `#f2f5f6`, daratan netral `#e5ebe9`, tanpa grid ramai); `Gelap` (vektor gelap `#0d1922`); `Satelit` (citra `jawa-satelit-102.jpg`, bbox `102.0–117.5 BT`, `-11.2–-3.6 LS`).
+- **Gradasi intensitas & seleksi:** dalam tiap kategori BMKG/ISPU, opasitas/intensitas bergradasi `0,55 → 0,95` dari batas bawah ke batas atas (`getCategoryFill`). Tanpa marker pulse. Wilayah terpilih diberi outline tebal `3 px #0B1F2A` dengan glow halus dan diangkat ke layer teratas, wilayah lain diredupkan (`opacity ~0,58`), klik wilayah menganimasikan viewBox ke bbox poligon (600 ms atau instan pada `prefers-reduced-motion`). Hover menampilkan tooltip kursor tanpa me-re-render 119 poligon (`React.memo` + overlay terpisah).
+- **Kontrol mengambang:**
+  - Kiri atas: `TimeToggle` (label tanggal prediksi Aktual/Besok/Lusa + keterangan `lewat` bila sudah lewat + badge `Tertunda`), di bawahnya `SearchBox` (`role="combobox"`/`listbox`, maks 6 hasil fuzzy + keyboard navigasi) dan `ProvinceFilter` (zoom ke bbox provinsi + redupkan luar provinsi).
+  - Kanan atas: toggle basemap `Terang | Gelap | Satelit` + `Top5List` (hover highlight poligon, klik zoom & buka detail).
+  - Kiri bawah: tombol zoom `+ − ⟲` tepat di atas `InteractiveLegend` (klik baris untuk menyembunyikan/menampilkan kategori di peta, minimal 1 aktif).
+  - Kanan bawah: chip atribusi semi-solid putih (`Data PM2.5: Open-Meteo (grid CAMS ~40 km). Kategori: BMKG/ISPU. Bukan klaim medis.`), ikut bergeser ke kiri saat drawer kanan terbuka.
+- **Panel detail (`DetailPanel`) & sinkronisasi URL:**
+  - Desktop (`≥1024 px`): side drawer kanan `380 px` yang menggeser/me-resize kanvas peta sehingga seluruh Pulau Jawa tetap terlihat; tanpa scroll internal pada viewport tinggi `≥768 px`; berisi nama, provinsi, nilai besar + `CategoryChip`, rentang ambang, saran 1 kalimat (collapsible pada tinggi sempit), metadata (angin, penduduk, klaster), serta mini sparkline tren Aktual/H+1/H+2 + 3 nilainya. Tutup dengan tombol `×`, `Esc`, atau klik area peta kosong.
+  - Mobile (`<1024 px`): bottom sheet 3 posisi (`closed`, `half`, `full`) dengan drag handle pointer events dan swipe down / tombol `×`.
+  - `useMapSelection` menyinkronkan `kode`, `horizon` (`0`/`1`/`2`), `provinsi`, `q`, dan `basemap` ke query string URL via `history.replaceState` tanpa mengganggu hash tab. Deep link `?kode=33.19` tetap didukung.
 
 ### 8.2 Tab 2 — Analisis
 - Header: eyebrow `ANALISIS PM2.5 · PULAU JAWA · 6 PROVINSI · 119 KAB/KOTA`, judul `Kondisi udara Pulau Jawa`, meta `DATA PER <tanggal> · H+1 <tanggal> · H+2 <tanggal> · 06:00 WIB`, pill horizon.

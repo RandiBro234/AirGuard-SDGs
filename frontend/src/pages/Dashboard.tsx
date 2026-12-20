@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { JavaMap } from '../components/JavaMap';
+import { DataStatusBanner } from '../components/map/DataStatusBanner';
+import { MapView } from '../components/map/MapView';
 import {
   AirGuardLogoMark,
   CategoryChip,
@@ -12,7 +13,6 @@ import {
   AnalitikOut,
   BMKG_CATEGORIES,
   CHAT_ENABLED,
-  EwsRow,
   EwsSummaryOut,
   HorizonKey,
   OverviewOut,
@@ -33,6 +33,7 @@ import {
   isDataStale,
   normalizeKode,
 } from '../hooks/useLandingData';
+import { useMapSelection } from '../hooks/useMapSelection';
 
 type DashTab = 'peta' | 'analisis' | 'proyeksi' | 'evaluasi' | 'wilayah';
 
@@ -252,15 +253,8 @@ const ProposedChatDrawer: React.FC = () => {
 
 export const Dashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<DashTab>(parseTabFromHash);
-  const [horizon, setHorizon] = useState<HorizonKey>('d1');
-  const [selectedKode, setSelectedKode] = useState<string | null>(() => {
-    const params = new URLSearchParams(window.location.search);
-    const k = params.get('kode');
-    return k ? normalizeKode(k) : null;
-  });
-  const [showTop5, setShowTop5] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 760 : true
-  );
+  const mapSelection = useMapSelection(activeTab === 'peta');
+  const { horizon, setHorizon } = mapSelection;
 
   // Core data states
   const [overviewBox, setOverviewBox] = useState<AsyncBox<OverviewOut>>({
@@ -405,18 +399,6 @@ export const Dashboard: React.FC = () => {
 
   const stale = Boolean(tanggalH1 && isDataStale(tanggalH1));
   const apiFailed = Boolean(ewsBox.error && overviewBox.error);
-
-  const selectedRow: EwsRow | null = useMemo(() => {
-    if (!selectedKode || !ewsItems.length) return null;
-    const norm = normalizeKode(selectedKode);
-    return ewsItems.find((r) => normalizeKode(r.kode_kabkota) === norm) ?? null;
-  }, [selectedKode, ewsItems]);
-
-  const top5Rows = useMemo(() => {
-    return [...ewsItems]
-      .sort((a, b) => (getRowValue(b, horizon) ?? -1) - (getRowValue(a, horizon) ?? -1))
-      .slice(0, 5);
-  }, [ewsItems, horizon]);
 
   const activeDist = useMemo(() => {
     const src = overviewBox.data ?? ewsBox.data;
@@ -568,18 +550,18 @@ export const Dashboard: React.FC = () => {
           </div>
 
           <div className="dash-topbar__right">
-            <div className={`status-pill${stale || apiFailed ? ' status-pill--stale' : ''}`}>
-              <span className={`status-dot${stale || apiFailed ? ' status-dot--warn' : ''}`} />
-              <span>
-                {apiFailed
-                  ? 'API TERPUTUS'
-                  : stale
-                  ? `DATA TERTUNDA · ${formatTanggalPendek(tanggalObs)}`
-                  : tanggalObs
-                  ? `DATA LIVE · ${formatTanggalPendek(tanggalObs)}`
-                  : 'MEMUAT…'}
-              </span>
-            </div>
+            {(apiFailed || !stale) && (
+              <div className={`status-pill${apiFailed ? ' status-pill--stale' : ''}`}>
+                <span className={`status-dot${apiFailed ? ' status-dot--warn' : ''}`} />
+                <span>
+                  {apiFailed
+                    ? 'API TERPUTUS'
+                    : tanggalObs
+                    ? `DATA LIVE · ${formatTanggalPendek(tanggalObs)}`
+                    : 'MEMUAT…'}
+                </span>
+              </div>
+            )}
             <a
               href="https://t.me/airguard_jawa_ews_bot"
               target="_blank"
@@ -592,251 +574,23 @@ export const Dashboard: React.FC = () => {
         </div>
       </header>
 
-      {/* Thin stale-data banner */}
-      {stale && !apiFailed && (
-        <div className="stale-banner" role="status">
-          <div className="container-wide stale-banner__inner">
-            <span>
-              Data tertunda: observasi terakhir per <strong>{formatTanggalPendek(tanggalObs)}</strong>{' '}
-              (target prediksi H+1: {formatTanggalPendek(tanggalH1)}).
-            </span>
-            <span className="mono">Sumber: Open-Meteo · Pipeline 06:00 WIB</span>
-          </div>
-        </div>
-      )}
+      {/* Single dismissible stale-data banner */}
+      <DataStatusBanner tanggalObservasi={tanggalObs} stale={stale && !apiFailed} />
 
       {/* TAB 1: PETA */}
       {activeTab === 'peta' && (
-        <main className="map-workspace">
-          {ewsBox.error && !ewsItems.length ? (
-            <div className="container" style={{ paddingTop: 40 }}>
-              <div className="state-msg state-msg--error">{ewsBox.error}</div>
-            </div>
-          ) : (
-            <JavaMap
-              mode="satellite"
-              items={ewsItems}
-              horizon={horizon}
-              selectedKode={selectedKode}
-              onSelectWilayah={(kode) => setSelectedKode(kode)}
-            />
-          )}
-
-          {/* Horizon Switcher top-left */}
-          <div className="map-float-horizon" role="group" aria-label="Pilih horizon prediksi">
-            {(
-              [
-                { id: 'd0', label: 'AKTUAL' },
-                { id: 'd1', label: 'BESOK' },
-                { id: 'd2', label: 'LUSA' },
-              ] as const
-            ).map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                className={`map-float-horizon__btn${horizon === h.id ? ' is-active' : ''}`}
-                onClick={() => {
-                  setHorizon(h.id);
-                  setSelectedKode(null);
-                }}
-              >
-                <span className="map-float-horizon__kicker">{h.label}</span>
-                <span className="map-float-horizon__date">{horizonLabelDate(h.id)}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Toggle Top 5 top-right */}
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm map-float-top5-toggle"
-            onClick={() => setShowTop5((v) => !v)}
-          >
-            {showTop5 ? 'Sembunyikan Top 5' : 'Tampilkan Top 5'}
-          </button>
-
-          {/* Bottom-left Top 5 + Legend */}
-          <div className="map-float-legend">
-            {showTop5 && (
-              <div className="map-top5-list">
-                <div className="map-float-legend__title">
-                  Top 5 PM2.5 · {horizon === 'd0' ? 'Aktual' : horizon === 'd1' ? 'Besok (H+1)' : 'Lusa (H+2)'}
-                </div>
-                {ewsBox.loading ? (
-                  <div className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                    Memuat peringkat…
-                  </div>
-                ) : ewsBox.error ? (
-                  <div style={{ fontSize: 12, color: 'var(--alert)' }}>{ewsBox.error}</div>
-                ) : (
-                  top5Rows.map((row, idx) => {
-                    const val = getRowValue(row, horizon);
-                    const st = getKategoriStyle(getRowKategori(row, horizon), val);
-                    return (
-                      <button
-                        key={row.kode_kabkota}
-                        type="button"
-                        className="map-top5-row"
-                        onClick={() => setSelectedKode(normalizeKode(row.kode_kabkota))}
-                      >
-                        <span className="map-top5-row__left">
-                          <span className="map-top5-row__rank">{idx + 1}</span>
-                          <span
-                            className="legend-swatch"
-                            style={{ background: st?.fill ?? '#9aa7aa' }}
-                          />
-                          <span className="map-top5-row__name">{row.nama_kabkota}</span>
-                        </span>
-                        <span className="mono" style={{ fontSize: 12, fontWeight: 600 }}>
-                          {formatPm25(val)} µg/m³
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            <div className="map-float-legend__title">Kategori BMKG / ISPU</div>
-            <div className="map-legend-grid">
-              {BMKG_CATEGORIES.map((cat) => (
-                <div key={cat.nama} className="map-legend-row">
-                  <span className="map-legend-row__left">
-                    <span className="legend-swatch" style={{ background: cat.fill }} />
-                    <span>{cat.nama}</span>
-                    <span className="mono" style={{ fontSize: 10.5, color: 'var(--faint)' }}>
-                      {cat.rangeLabel}
-                    </span>
-                  </span>
-                  <span className="mono" style={{ fontWeight: 600 }}>
-                    {formatInt(activeDist[cat.nama] ?? 0)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="map-disclaimer">
-            Data PM2.5: Open-Meteo (model grid CAMS ~40 km). Kategori: BMKG/ISPU. Bukan klaim medis.
-          </div>
-
-          {/* Detail Panel */}
-          {selectedRow && (
-            <aside className="map-detail" aria-label={`Detail wilayah ${selectedRow.nama_kabkota}`}>
-              {(() => {
-                const activeVal = getRowValue(selectedRow, horizon);
-                const activeKat = getRowKategori(selectedRow, horizon);
-                const activeStyle = getKategoriStyle(activeKat, activeVal);
-                const rek =
-                  horizon === 'd1'
-                    ? selectedRow.rekomendasi_h1 || activeStyle?.rekomendasiDefault
-                    : horizon === 'd2'
-                    ? selectedRow.rekomendasi_h2 || activeStyle?.rekomendasiDefault
-                    : activeStyle?.rekomendasiDefault;
-
-                return (
-                  <>
-                    <div className="map-detail__head">
-                      <div>
-                        <div className="eyebrow">
-                          {horizon === 'd0' ? 'AKTUAL' : horizon === 'd1' ? 'BESOK H+1' : 'LUSA H+2'} ·{' '}
-                          {horizonLabelDate(horizon).toUpperCase()}
-                        </div>
-                        <h3 className="map-detail__title">{selectedRow.nama_kabkota}</h3>
-                      </div>
-                      <button
-                        type="button"
-                        className="map-detail__close"
-                        aria-label="Tutup panel detail"
-                        onClick={() => setSelectedKode(null)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                    <div className="map-detail__prov">{selectedRow.provinsi}</div>
-
-                    <div className="map-detail__metric">
-                      <div>
-                        <span className="map-detail__val">{formatPm25(activeVal)}</span>
-                        <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 4 }}>
-                          µg/m³
-                        </span>
-                      </div>
-                      <CategoryChip kategori={activeKat} fallbackValue={activeVal} />
-                    </div>
-
-                    <div className="map-detail__range">
-                      Rentang ambang: {activeStyle?.rangeLabel ?? '—'}
-                    </div>
-
-                    {rek && <div className="map-detail__rek">{rek}</div>}
-
-                    <div className="map-detail__meta">
-                      <div className="map-detail__meta-item">
-                        <div className="map-detail__meta-k">Angin</div>
-                        <div className="mono" style={{ fontWeight: 600 }}>
-                          {selectedRow.wind_speed_10m !== null &&
-                          selectedRow.wind_speed_10m !== undefined
-                            ? `${formatPm25(selectedRow.wind_speed_10m)} m/s`
-                            : '—'}
-                        </div>
-                      </div>
-                      <div className="map-detail__meta-item">
-                        <div className="map-detail__meta-k">Penduduk</div>
-                        <div className="mono" style={{ fontWeight: 600 }}>
-                          {formatInt(selectedRow.penduduk)}
-                        </div>
-                      </div>
-                      <div className="map-detail__meta-item">
-                        <div className="map-detail__meta-k">Klaster</div>
-                        <div style={{ fontWeight: 600 }}>{selectedRow.zona_klaster ?? '—'}</div>
-                      </div>
-                    </div>
-
-                    <div className="map-detail__horizons">
-                      <div className="map-detail__hrow">
-                        <span className="mono" style={{ color: 'var(--muted)' }}>
-                          Aktual
-                        </span>
-                        <span className="mono" style={{ fontWeight: 600 }}>
-                          {formatPm25(selectedRow.pm25_hari_ini)} µg/m³
-                        </span>
-                        <CategoryChip
-                          kategori={selectedRow.kategori_hari_ini}
-                          fallbackValue={selectedRow.pm25_hari_ini}
-                        />
-                      </div>
-                      <div className="map-detail__hrow">
-                        <span className="mono" style={{ color: 'var(--muted)' }}>
-                          Besok H+1
-                        </span>
-                        <span className="mono" style={{ fontWeight: 600 }}>
-                          {formatPm25(selectedRow.pm25_h1)} µg/m³
-                        </span>
-                        <CategoryChip
-                          kategori={selectedRow.kategori_h1}
-                          fallbackValue={selectedRow.pm25_h1}
-                        />
-                      </div>
-                      <div className="map-detail__hrow">
-                        <span className="mono" style={{ color: 'var(--muted)' }}>
-                          Lusa H+2
-                        </span>
-                        <span className="mono" style={{ fontWeight: 600 }}>
-                          {formatPm25(selectedRow.pm25_h2)} µg/m³
-                        </span>
-                        <CategoryChip
-                          kategori={selectedRow.kategori_h2}
-                          fallbackValue={selectedRow.pm25_h2}
-                        />
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-            </aside>
-          )}
-        </main>
+        <MapView
+          selection={mapSelection}
+          ewsItems={ewsItems}
+          ewsLoading={ewsBox.loading}
+          ewsError={ewsBox.error}
+          provinsiList={ewsBox.data?.provinsi_list ?? []}
+          distribusiSource={overviewBox.data ?? ewsBox.data}
+          tanggalObs={tanggalObs}
+          tanggalH1={tanggalH1}
+          tanggalH2={tanggalH2}
+          stale={stale && !apiFailed}
+        />
       )}
 
       {/* TAB 2: ANALISIS */}
@@ -1791,8 +1545,8 @@ export const Dashboard: React.FC = () => {
                               type="button"
                               className="btn btn--ghost btn--sm"
                               onClick={() => {
-                                setSelectedKode(normalizeKode(r.kode_kabkota));
-                                setHorizon(tableSortHorizon);
+                                mapSelection.setSelectedKode(normalizeKode(r.kode_kabkota));
+                                mapSelection.setHorizon(tableSortHorizon);
                                 switchTab('peta');
                               }}
                             >

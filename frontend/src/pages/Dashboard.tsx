@@ -8,6 +8,7 @@ import {
   SparkChatIcon,
 } from '../components/Marks';
 import { ProyeksiChart, TrendChart } from '../components/TrendChart';
+import { PopulationImpactCard, WhatIfCard } from '../components/ImpactSim';
 import {
   API_BASE,
   AnalitikOut,
@@ -711,6 +712,11 @@ export const Dashboard: React.FC = () => {
                     {formatPm25(analisisStats.provRanking[0]?.rata)} µg/m³
                   </span>
                   ).
+                </div>
+
+                <div className="dash-grid-2">
+                  <WhatIfCard items={ewsItems} horizon={horizon} />
+                  <PopulationImpactCard items={ewsItems} horizon={horizon} />
                 </div>
 
                 <div className="dash-grid-main">

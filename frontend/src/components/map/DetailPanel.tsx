@@ -3,6 +3,9 @@ import {
   ALERT_THRESHOLD,
   EwsRow,
   HorizonKey,
+  TrendPoint,
+  WilayahDetailOut,
+  fetchApi,
   formatInt,
   formatPm25,
   formatTanggalPendek,
@@ -81,6 +84,60 @@ const MiniSparkline: React.FC<{
   );
 };
 
+const HistorySparkline: React.FC<{ points: TrendPoint[] }> = ({ points }) => {
+  const vals = points
+    .map((p) => p.pm25_aktual)
+    .filter((v): v is number => v !== null && v !== undefined && !Number.isNaN(v));
+  if (vals.length < 2) {
+    return <div className="detail-history__empty">Riwayat 30 hari belum tersedia.</div>;
+  }
+  const W = 300;
+  const H = 54;
+  const PAD_X = 6;
+  const PAD_Y = 8;
+  const maxVal = Math.max(ALERT_THRESHOLD * 1.25, ...vals, 30);
+  const plotW = W - PAD_X * 2;
+  const plotH = H - PAD_Y * 2;
+  const pts = vals.map((v, i) => ({
+    x: PAD_X + (i / (vals.length - 1)) * plotW,
+    y: PAD_Y + (1 - v / maxVal) * plotH,
+  }));
+  const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('');
+  const thresholdY = PAD_Y + (1 - ALERT_THRESHOLD / maxVal) * plotH;
+  const last = vals[vals.length - 1];
+  const lastPt = pts[pts.length - 1];
+  const lastStyle = getKategoriStyle(null, last);
+
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="detail-sparkline"
+      role="img"
+      aria-label={`Riwayat ${vals.length} hari terakhir, terakhir ${formatPm25(last)} µg/m³`}
+    >
+      <line
+        x1={PAD_X}
+        y1={thresholdY}
+        x2={W - PAD_X}
+        y2={thresholdY}
+        stroke="#c43d1e"
+        strokeWidth={1}
+        strokeDasharray="3 3"
+        opacity={0.55}
+      />
+      <path d={pathD} fill="none" stroke="#0f5c5c" strokeWidth={1.8} strokeLinecap="round" />
+      <circle
+        cx={lastPt.x}
+        cy={lastPt.y}
+        r={3.5}
+        fill={lastStyle?.fill ?? '#0f5c5c'}
+        stroke="#ffffff"
+        strokeWidth={1.5}
+      />
+    </svg>
+  );
+};
+
 export const DetailPanel: React.FC<DetailPanelProps> = ({
   row,
   horizon,
@@ -93,6 +150,34 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const [adviceOpen, setAdviceOpen] = useState(false);
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const dragStartRef = useRef<{ y: number; pointerId: number } | null>(null);
+  const [history, setHistory] = useState<TrendPoint[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  // Fetch 30-day history for selected region
+  const selectedKode = row?.kode_kabkota ?? null;
+  useEffect(() => {
+    if (!selectedKode) {
+      setHistory([]);
+      return;
+    }
+    let alive = true;
+    setHistoryLoading(true);
+    setHistory([]);
+    fetchApi<WilayahDetailOut>(`/api/ews/${encodeURIComponent(selectedKode)}`)
+      .then((data) => {
+        if (!alive) return;
+        setHistory(data.riwayat_harian ?? []);
+      })
+      .catch(() => {
+        if (alive) setHistory([]);
+      })
+      .finally(() => {
+        if (alive) setHistoryLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedKode]);
 
   // Reset bottom sheet snap to half when opening a new region
   useEffect(() => {
@@ -244,6 +329,17 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           <div className="map-detail__meta-k">Klaster</div>
           <div style={{ fontWeight: 600 }}>{row.zona_klaster ?? '—'}</div>
         </div>
+      </div>
+
+      <div className="map-detail__history">
+        <div className="eyebrow" style={{ marginBottom: 4 }}>
+          Riwayat 30 Hari
+        </div>
+        {historyLoading ? (
+          <div className="detail-history__empty">Memuat riwayat…</div>
+        ) : (
+          <HistorySparkline points={history} />
+        )}
       </div>
 
       <div className="map-detail__trend">

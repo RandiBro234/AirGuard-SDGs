@@ -338,7 +338,7 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
   - Kiri bawah: tombol zoom `+ − ⟲` tepat di atas `InteractiveLegend` (klik baris untuk menyembunyikan/menampilkan kategori di peta, minimal 1 aktif).
   - Kanan bawah: chip atribusi semi-solid putih (`Data PM2.5: Open-Meteo (grid CAMS ~40 km). Kategori: BMKG/ISPU. Bukan klaim medis.`), ikut bergeser ke kiri saat drawer kanan terbuka.
 - **Panel detail (`DetailPanel`) & sinkronisasi URL:**
-  - Desktop (`≥1024 px`): side drawer kanan `380 px` yang menggeser/me-resize kanvas peta sehingga seluruh Pulau Jawa tetap terlihat; tanpa scroll internal pada viewport tinggi `≥768 px`; berisi nama, provinsi, nilai besar + `CategoryChip`, rentang ambang, saran 1 kalimat (collapsible pada tinggi sempit), metadata (angin, penduduk, klaster), serta mini sparkline tren Aktual/H+1/H+2 + 3 nilainya. Tutup dengan tombol `×`, `Esc`, atau klik area peta kosong.
+  - Desktop (`≥1024 px`): side drawer kanan `380 px` yang menggeser/me-resize kanvas peta sehingga seluruh Pulau Jawa tetap terlihat; tanpa scroll internal pada viewport tinggi `≥768 px`; berisi nama, provinsi, nilai besar + `CategoryChip`, rentang ambang, saran 1 kalimat (collapsible pada tinggi sempit), metadata (angin, penduduk, klaster), sparkline riwayat 30 hari dari `GET /api/ews/{kode}` (`riwayat_harian[].pm25_aktual`), serta mini sparkline tren Aktual/H+1/H+2 + 3 nilainya. Tutup dengan tombol `×`, `Esc`, atau klik area peta kosong.
   - Mobile (`<1024 px`): bottom sheet 3 posisi (`closed`, `half`, `full`) dengan drag handle pointer events dan swipe down / tombol `×`.
   - `useMapSelection` menyinkronkan `kode`, `horizon` (`0`/`1`/`2`), `provinsi`, `q`, dan `basemap` ke query string URL via `history.replaceState` tanpa mengganggu hash tab. Deep link `?kode=33.19` tetap didukung.
 
@@ -347,11 +347,13 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 - 4 kartu KPI: Rata-rata hari ini · Prediksi H+1 (+delta % vs hari ini) · Wilayah waspada H+1 (jumlah > 55,4) · Prediksi H+2 (+jumlah Tidak Sehat).
 - Panel intisari 1 paragraf naratif yang dihitung dari data: rata-rata horizon terpilih, jumlah `Tidak Sehat`, provinsi dengan rata-rata tertinggi.
 - Grid kartu:
+  - Simulasi apa jika (`WhatIfCard`): slider skenario `-40%` s/d `+20%` perubahan PM2.5 linear; menampilkan rata-rata sebelum→sesudah, jumlah wilayah `Tidak Sehat` sebelum→sesudah, jumlah wilayah pindah ke kategori lebih baik/buruk, dan distribusi 3 tingkat sebelum→sesudah. Ilustrasi linear, bukan prediksi model.
+  - Dampak penduduk (`PopulationImpactCard`): jumlah penduduk per kategori (Baik/Sedang/Tidak Sehat) dihitung dari `penduduk` × kategori horizon terpilih, plus total penduduk 119 wilayah; bukan klaim medis.
   - Grafik tren 30 hari (`/api/tren?days=30`): aktual (garis gelap), H+1 (teal putus), H+2 (abu titik), pita ketidakpastian H+1, garis ambang 55,4 + label, penanda `hari ini`.
   - Komposisi risiko 3 tingkat: bar distribusi + persentase dari 119.
   - Urutan provinsi: bar rata-rata per provinsi (dihitung dari `ews.items`).
-  - 5 wilayah naik tercepat: `pm25_hari_ini → pm25_h1` + delta.
-- Data: `/api/tren?days=30`, `/api/ews?horizon=1`.
+  - 5 wilayah naik tercepat: `pm25_hari_ini → pm25_h1` + delta. Dua kartu terakhir berada di baris grid terpisah di bawah kartu simulasi/dampak.
+- Data: `/api/tren?days=30`, `/api/ews?horizon=1` (items sudah memuat `penduduk`).
 
 ### 8.3 Tab 3 — Proyeksi
 - Filter provinsi di header (`Semua provinsi` + `provinsi_list`).

@@ -383,7 +383,6 @@ interface PaperKabLayerProps {
   itemByKode: Map<string, EwsRow>;
   horizon: HorizonKey;
   activeCategory: string | null;
-  highlightThreshold: number | null;
   highestKode: string | null;
   selectedKode: string | null;
   reducedMotion: boolean;
@@ -404,7 +403,6 @@ const PaperKabLayer: React.FC<PaperKabLayerProps> = React.memo(
     itemByKode,
     horizon,
     activeCategory,
-    highlightThreshold,
     highestKode,
     selectedKode,
     reducedMotion,
@@ -423,21 +421,10 @@ const PaperKabLayer: React.FC<PaperKabLayerProps> = React.memo(
         const isHighest = highestKode === p.kode;
         const isSelected = selectedKode === p.kode;
         const dimmedByLegend = Boolean(activeCategory && st?.nama !== activeCategory);
-        const meetsProfile =
-          highlightThreshold !== null &&
-          val !== null &&
-          val !== undefined &&
-          val >= highlightThreshold;
         const baseOpacity = isAlertCat ? 0.94 : 0.56;
         const fillOpacity = dimmedByLegend ? 0.12 : baseOpacity;
-        const strokeColor = isSelected
-          ? '#0B1F2A'
-          : isHighest
-          ? '#c43d1e'
-          : meetsProfile
-          ? '#e8b923'
-          : '#ffffff';
-        const strokeWidth = isSelected ? 2.4 : isHighest ? 2 : meetsProfile ? 1.6 : 0.65;
+        const strokeColor = isSelected ? '#0B1F2A' : isHighest ? '#c43d1e' : '#ffffff';
+        const strokeWidth = isSelected ? 2.4 : isHighest ? 2 : 0.65;
 
         return (
           <path
@@ -491,7 +478,6 @@ interface JavaMapProps {
   bottomLeftSlot?: React.ReactNode;
   /* Landing paper-mode interactivity */
   activeCategory?: string | null;
-  highlightThreshold?: number | null;
   reducedMotion?: boolean;
 }
 
@@ -507,7 +493,6 @@ export const JavaMap: React.FC<JavaMapProps> = ({
   highlightRegister,
   bottomLeftSlot,
   activeCategory = null,
-  highlightThreshold = null,
   reducedMotion = false,
 }) => {
   const [kabkotaFeatures, setKabkotaFeatures] = useState<GeoFeature[]>([]);
@@ -1113,7 +1098,6 @@ export const JavaMap: React.FC<JavaMapProps> = ({
             itemByKode={itemByKode}
             horizon={horizon}
             activeCategory={activeCategory}
-            highlightThreshold={highlightThreshold}
             highestKode={highestKode}
             selectedKode={normalizedSelected}
             reducedMotion={reducedMotion}

@@ -5,7 +5,6 @@ import { KpiCard } from '../components/hero/KpiCard';
 import { LocationCheck } from '../components/hero/LocationCheck';
 import { TimelineSlider } from '../components/hero/TimelineSlider';
 import { InsightLine } from '../components/hero/InsightLine';
-import { ProfileChips } from '../components/hero/ProfileChips';
 import { RegionMiniCard } from '../components/hero/RegionMiniCard';
 import { useHeroState } from '../hooks/useHeroState';
 import {
@@ -60,9 +59,6 @@ export const Landing: React.FC = () => {
     selectedKode,
     selectedRow,
     selectWilayah,
-    profile,
-    profileDef,
-    selectProfile,
     playing,
     togglePlay,
     activeCategory,
@@ -217,8 +213,6 @@ export const Landing: React.FC = () => {
                 selectedRow={selectedRow}
                 onSelect={(kode) => selectWilayah(kode, 'lokasi')}
                 onClear={() => selectWilayah(null, null)}
-                profileLabel={profileDef.label}
-                profileAdvice={profile === 'umum' ? null : profileDef.advice}
               />
 
               <div className="hero-kpis">
@@ -292,8 +286,6 @@ export const Landing: React.FC = () => {
                   delta={alertCountByHorizon.d1 - alertCountByHorizon.d0}
                 />
 
-                <ProfileChips active={profile} onChange={selectProfile} />
-
                 <div className="hero-map-stage">
                   <JavaMap
                     mode="paper"
@@ -302,7 +294,6 @@ export const Landing: React.FC = () => {
                     selectedKode={selectedKode}
                     onSelectWilayah={handleMapSelect}
                     activeCategory={activeCategory}
-                    highlightThreshold={profile === 'umum' ? null : profileDef.threshold}
                     reducedMotion={reducedMotion}
                   />
                   {selectedRow && (

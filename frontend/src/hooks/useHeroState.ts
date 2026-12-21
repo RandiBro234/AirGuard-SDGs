@@ -9,60 +9,6 @@ import {
   normalizeKode,
 } from './useLandingData';
 
-export type ProfileKey = 'umum' | 'anak' | 'lansia' | 'pelari' | 'asma' | 'pengendara';
-
-export interface ProfileDef {
-  key: ProfileKey;
-  label: string;
-  threshold: number;
-  advice: string;
-}
-
-export const PROFILES: readonly ProfileDef[] = [
-  {
-    key: 'umum',
-    label: 'Umum',
-    threshold: 55.4,
-    advice:
-      'Aktivitas luar ruangan normal saat udara Baik–Sedang; kurangi aktivitas berat saat Tidak Sehat.',
-  },
-  {
-    key: 'anak',
-    label: 'Anak',
-    threshold: 35,
-    advice:
-      'Anak lebih sensitif; batasi bermain di luar saat PM2.5 melewati 35 µg/m³ dan gunakan masker bila keluar.',
-  },
-  {
-    key: 'lansia',
-    label: 'Lansia',
-    threshold: 35,
-    advice:
-      'Lansia sebaiknya mengurangi aktivitas luar ruang saat PM2.5 melewati 35 µg/m³ dan menjaga hidrasi.',
-  },
-  {
-    key: 'pelari',
-    label: 'Pelari',
-    threshold: 55.4,
-    advice:
-      'Tunda lari jarak jauh saat PM2.5 tinggi; pilih waktu pagi dengan nilai terendah dan durasi lebih singkat.',
-  },
-  {
-    key: 'asma',
-    label: 'Asma',
-    threshold: 35,
-    advice:
-      'Penyandang asma sebaiknya siapkan inhaler dan batasi paparan luar ruang saat PM2.5 melewati 35 µg/m³.',
-  },
-  {
-    key: 'pengendara',
-    label: 'Pengendara motor',
-    threshold: 55.4,
-    advice:
-      'Gunakan masker filtrasi partikulat saat berkendara motor di jalan raya ketika PM2.5 tinggi.',
-  },
-] as const;
-
 export type SelectedSource = 'map' | 'lokasi' | null;
 
 const LS_KEY = 'airguard.hero.lokasi.v1';
@@ -131,7 +77,6 @@ export function useHeroState(ews: EwsSummaryOut, overview: OverviewOut) {
   const [selectedSource, setSelectedSource] = useState<SelectedSource>(() =>
     readStoredKode() ? 'lokasi' : null
   );
-  const [profile, setProfileState] = useState<ProfileKey>('umum');
   const [playing, setPlaying] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -149,10 +94,6 @@ export function useHeroState(ews: EwsSummaryOut, overview: OverviewOut) {
     setPlaying(false);
     setSelectedKodeState(kode ? normalizeKode(kode) : null);
     setSelectedSource(kode ? source : null);
-  }, []);
-
-  const selectProfile = useCallback((p: ProfileKey) => {
-    setProfileState(p);
   }, []);
 
   const togglePlay = useCallback(() => {
@@ -188,11 +129,6 @@ export function useHeroState(ews: EwsSummaryOut, overview: OverviewOut) {
     return ews.items.find((r) => normalizeKode(r.kode_kabkota) === norm) ?? null;
   }, [ews.items, selectedKode]);
 
-  const profileDef = useMemo(
-    () => PROFILES.find((p) => p.key === profile) ?? PROFILES[0],
-    [profile]
-  );
-
   const avgByHorizon = useMemo(() => {
     const calc = (h: HorizonKey) => {
       const vals = ews.items
@@ -221,9 +157,6 @@ export function useHeroState(ews: EwsSummaryOut, overview: OverviewOut) {
     selectedRow,
     selectedSource,
     selectWilayah,
-    profile,
-    profileDef,
-    selectProfile,
     playing,
     togglePlay,
     stopPlayback: () => setPlaying(false),

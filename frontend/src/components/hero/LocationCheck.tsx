@@ -16,8 +16,6 @@ interface LocationCheckProps {
   selectedRow: EwsRow | null;
   onSelect: (kode: string) => void;
   onClear: () => void;
-  profileLabel?: string;
-  profileAdvice?: string | null;
 }
 
 type GeoStatus = 'idle' | 'locating' | 'ok' | 'denied' | 'unavailable';
@@ -28,8 +26,6 @@ export const LocationCheck: React.FC<LocationCheckProps> = ({
   selectedRow,
   onSelect,
   onClear,
-  profileLabel,
-  profileAdvice,
 }) => {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -201,9 +197,7 @@ export const LocationCheck: React.FC<LocationCheckProps> = ({
             <CategoryChip kategori={kat} fallbackValue={val} />
           </div>
           <p className="hero-loc__advice">
-            {profileAdvice
-              ? `Profil ${profileLabel}: ${profileAdvice}`
-              : horizon !== 'd2'
+            {horizon !== 'd2'
               ? selectedRow.rekomendasi_h1 ?? selectedRow.rekomendasi_h2
               : selectedRow.rekomendasi_h2 ?? selectedRow.rekomendasi_h1}
           </p>

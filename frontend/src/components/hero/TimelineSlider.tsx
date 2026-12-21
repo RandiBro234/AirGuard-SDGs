@@ -29,47 +29,46 @@ export const TimelineSlider: React.FC<TimelineSliderProps> = ({
 
   return (
     <div className="hero-timeline" role="group" aria-label="Pilih horizon waktu prediksi">
-      <div className="hero-timeline__head">
-        <span className="hero-timeline__title">Waktu</span>
-        <button
-          type="button"
-          className="hero-timeline__play"
-          onClick={onTogglePlay}
-          disabled={reducedMotion}
-          aria-label={playing ? 'Jeda putar otomatis' : 'Putar otomatis tiap 2 detik'}
-          title={
-            reducedMotion
-              ? 'Autoplay nonaktif karena preferensi gerak berkurang'
-              : playing
-              ? 'Jeda'
-              : 'Putar otomatis'
-          }
-        >
-          {playing ? <PauseIcon size={12} /> : <PlayIcon size={12} />}
-        </button>
-      </div>
+      <button
+        type="button"
+        className="hero-timeline__play"
+        onClick={onTogglePlay}
+        disabled={reducedMotion}
+        aria-label={playing ? 'Jeda putar otomatis' : 'Putar otomatis tiap 2 detik'}
+        title={
+          reducedMotion
+            ? 'Autoplay nonaktif karena preferensi gerak berkurang'
+            : playing
+            ? 'Jeda'
+            : 'Putar otomatis'
+        }
+      >
+        {playing ? <PauseIcon size={11} /> : <PlayIcon size={11} />}
+      </button>
 
       <div className="hero-timeline__track">
-        <div className="hero-timeline__rail" aria-hidden="true" />
-        <div
-          className="hero-timeline__rail-fill"
-          aria-hidden="true"
-          style={{ width: `${(index / 2) * 100}%` }}
-        />
-        <input
-          type="range"
-          min={0}
-          max={2}
-          step={1}
-          value={index}
-          aria-label="Pilih titik waktu: Aktual, H+1, atau H+2"
-          aria-valuetext={`${STEPS[index].label} ${formatTanggalPendek(dates[horizon])}`}
-          onChange={(e) => {
-            const next = STEPS[Number(e.target.value)]?.key ?? 'd1';
-            onChange(next);
-          }}
-          className="hero-timeline__range"
-        />
+        <div className="hero-timeline__slider">
+          <div className="hero-timeline__rail" aria-hidden="true" />
+          <div
+            className="hero-timeline__rail-fill"
+            aria-hidden="true"
+            style={{ width: `${(index / 2) * 100}%` }}
+          />
+          <input
+            type="range"
+            min={0}
+            max={2}
+            step={1}
+            value={index}
+            aria-label="Pilih titik waktu: Aktual, H+1, atau H+2"
+            aria-valuetext={`${STEPS[index].label} ${formatTanggalPendek(dates[horizon])}`}
+            onChange={(e) => {
+              const next = STEPS[Number(e.target.value)]?.key ?? 'd1';
+              onChange(next);
+            }}
+            className="hero-timeline__range"
+          />
+        </div>
         <div className="hero-timeline__ticks">
           {STEPS.map((s, i) => (
             <button
@@ -78,10 +77,12 @@ export const TimelineSlider: React.FC<TimelineSliderProps> = ({
               className={`hero-timeline__tick${i === index ? ' is-active' : ''}`}
               aria-pressed={i === index}
               onClick={() => onChange(s.key)}
+              title={formatTanggalPendek(dates[s.key])}
             >
-              <span className="hero-timeline__dot" aria-hidden="true" />
               <span>{s.label}</span>
-              <span className="hero-timeline__date mono">{formatTanggalPendek(dates[s.key])}</span>
+              <span className="hero-timeline__date mono">
+                {formatTanggalPendek(dates[s.key]).replace(/\s\d{4}$/, '')}
+              </span>
             </button>
           ))}
         </div>

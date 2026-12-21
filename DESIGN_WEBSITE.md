@@ -395,7 +395,7 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 
 ### 8.7 Chatbot Hybrid RAG - Desain UI
 
-**Status:** belum aktif. Backend belum punya endpoint `/api/chat` dan `LLM_API_KEY` masih kosong. UI hanya berupa desain/mock + drawer yang dimatikan secara default.
+**Status:** aktif. Backend punya `POST /api/chat` (`backend/routers/chat.py`), dokumen terindeks di `rag_documents`, dan `VITE_CHAT_ENABLED=true` di `frontend/.env` menyalakan drawer. Kartu fitur 06 di landing berubah tag `AKTIF` + tautan `Buka di dashboard`; mock di seksi Notifikasi berlabel `Aktif di dashboard`.
 
 **A. Mock di landing (bagian dari seksi Notifikasi, wajib ada):**
 - Kartu putih 2 kolom: kiri eyebrow `Rancangan · Asisten Tanya AirGuard`, judul `Tanya angka, atau tanya konsep.`, lead:
@@ -415,7 +415,7 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 - Header drawer: avatar spark, `Tanya AirGuard`, subjudul `Hybrid RAG · angka dari database`, tombol tutup.
 - Isi:
   - Daftar pesan (user kanan teal, bot kiri putih border).
-  - Tiap jawaban bot menampilkan badge rute: `QUERY DATABASE` (teal) atau `RAG DOKUMEN` (gelap) + daftar sitasi bernomor bila ada.
+  - Tiap jawaban bot menampilkan badge rute: `QUERY DATABASE` (teal), `HYBRID`, atau `RAG DOKUMEN` (gelap) + daftar sitasi bernomor bila ada.
   - Initial state: sapaan + 3 chip pertanyaan saran (contoh: `Wilayah mana yang Tidak Sehat besok?`, `Berapa PM2.5 di Kudus H+1?`, `Bagaimana ambang BMKG/ISPU?`).
   - Loading: 3 titik/teks `Mengambil jawaban…`.
   - Error (404/500/network): `Asisten belum aktif atau gagal menjawab. Coba lagi nanti.` tanpa memunculkan stack trace.

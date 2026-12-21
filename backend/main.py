@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.db import get_conn
 from backend.pipeline import run_daily_pipeline
 from backend.routers.analytics_router import router as analytics_router
+from backend.routers.chat import router as chat_router
 from backend.routers.ews import router as ews_router
 from backend.routers.pipeline import router as pipeline_router
 from backend.schemas import HealthOut
@@ -83,6 +84,7 @@ app.add_middleware(
 app.include_router(ews_router)
 app.include_router(pipeline_router)
 app.include_router(analytics_router)
+app.include_router(chat_router)
 
 
 @app.get("/api/health", response_model=HealthOut, tags=["health"])

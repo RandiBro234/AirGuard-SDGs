@@ -13,6 +13,7 @@ import {
 } from '../components/Marks';
 import {
   BMKG_CATEGORIES,
+  CHAT_ENABLED,
   HorizonKey,
   formatInt,
   formatJutaPenduduk,
@@ -546,7 +547,9 @@ export const Landing: React.FC = () => {
                   </div>
                   <div className="feature-card__head" style={{ marginTop: 14 }}>
                     <h3 className="feature-card__title">Asisten Tanya AirGuard</h3>
-                    <span className="tag tag--soon">RANCANGAN</span>
+                    <span className={`tag${CHAT_ENABLED ? '' : ' tag--soon'}`}>
+                      {CHAT_ENABLED ? 'AKTIF' : 'RANCANGAN'}
+                    </span>
                   </div>
                   <p className="feature-card__desc">
                     Chatbot hybrid: pertanyaan angka wilayah diambil dari database, sementara
@@ -554,11 +557,16 @@ export const Landing: React.FC = () => {
                   </p>
                 </div>
                 <a
-                  href="#telegram"
+                  href={CHAT_ENABLED ? '/dashboard' : '#telegram'}
                   className="feature-card__link"
-                  onClick={(e) => handleNavClick(e, 'telegram')}
+                  onClick={
+                    CHAT_ENABLED
+                      ? undefined
+                      : (e) => handleNavClick(e, 'telegram')
+                  }
                 >
-                  Lihat rancangan UI <ArrowRightIcon size={14} />
+                  {CHAT_ENABLED ? 'Buka di dashboard' : 'Lihat rancangan UI'}{' '}
+                  <ArrowRightIcon size={14} />
                 </a>
               </article>
             </div>
@@ -792,14 +800,18 @@ export const Landing: React.FC = () => {
 
             <div className="rag-card">
               <div>
-                <div className="eyebrow">Rancangan · Asisten Tanya AirGuard</div>
+                <div className="eyebrow">
+                  {CHAT_ENABLED ? 'Aktif' : 'Rancangan'} · Asisten Tanya AirGuard
+                </div>
                 <h3 className="rag-card__title">Tanya angka, atau tanya konsep.</h3>
                 <p className="rag-card__lead">
                   Hybrid chatbot: pertanyaan wilayah dijawab lewat query terparameterisasi ke
                   database, pertanyaan konsep diambil dari dokumen resmi dengan sitasi. Angka
                   selalu berasal dari database, bukan tebakan model bahasa.
                 </p>
-                <span className="tag tag--soon">Desain UI · belum aktif</span>
+                <span className="tag tag--soon">
+                  {CHAT_ENABLED ? 'Aktif di dashboard' : 'Desain UI · belum aktif'}
+                </span>
               </div>
 
               <div className="rag-mock" aria-hidden="true">

@@ -126,15 +126,16 @@ Stack terkunci: React 19 + TypeScript + Vite 6, CSS custom properties (tanpa Tai
 Aturan wajib: badge kejujuran data (`Data live` / `Pratinjau data` / `DATA TERTUNDA`), disclaimer `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`, tidak ada kata "hotspot", kategori 5 ambang BMKG/ISPU konsisten di peta/tabel/chip/grafik. Zona klaster K-Means dapat ditampilkan sebagai metadata wilayah, bukan lapisan utama.
 
 ### 4.6 Chatbot / Hybrid RAG Assistant
-- **Status:** belum aktif di backend (endpoint `/api/chat` belum ada, `LLM_API_KEY` belum terisi).
-- **Frontend (desain, sesuai `DESIGN_WEBSITE.md` §8.6):**
-  - Mock percakapan hybrid di landing (bagian seksi Notifikasi, `aria-hidden`, tidak mengirim request) — contoh rute `QUERY DATABASE` dan `RAG DOKUMEN` dengan sitasi.
-  - Drawer chatbot di dashboard disiapkan tetapi default mati (`VITE_CHAT_ENABLED=false`); tombol/drawer hanya dirender bila flag aktif.
-- **Arsitektur Hybrid (fase berikutnya):**
-  1. **Structured Query Tool (Database):** Router LLM memanggil fungsi/tool FastAPI yang terikat ke query terparameterisasi pada `fact_observasi_harian`, `fact_prediksi_pm25`, dan `dim_wilayah` (aman dari SQL injection; tidak memberi akses write). Menjawab pertanyaan seperti: *"Berapa prediksi PM2.5 Kota Bekasi besok dan lusa?"*, *"Wilayah mana saja di Jawa Barat yang berstatus Tidak Sehat hari ini?"*.
-  2. **Vector RAG (`pgvector`):** Mengambil konteks dari dokumen internal (ambang BMKG/ISPU, pedoman WHO, profil klaster K-Means, metodologi model, dokumentasi keterbatasan grid CAMS).
-- **Kontrak API yang direncanakan:** `POST /api/chat` body `{ message, history? }` → `{ answer, mode: "database"|"dokumen"|"hybrid", sitasi: [{judul, sumber}] }`.
-- **LLM Backend:** Cloud LLM API (Gemini API / OpenAI) lewat variabel environment di FastAPI (`LLM_API_KEY`, `LLM_PROVIDER`) dengan *grounding* ketat: angka PM2.5 wajib berasal dari hasil query database, bukan halucinasi model bahasa.
+- **Status:** aktif (butuh `LLM_API_KEY` valid di `.env`; embedding lokal tanpa API key).
+- **Backend:**
+  - `POST /api/chat` body `{ message, history? }` -> `{ answer, mode: "database"|"dokumen"|"hybrid", sitasi: [{judul, sumber}] }` (`backend/routers/chat.py`).
+  - Router heuristik: kata kunci data + pencocokan nama wilayah/provinsi -> konteks angka dari SQL terparameterisasi (`fact_observasi_harian`, `fact_prediksi_pm25`, `dim_wilayah`, observasi terbaru); ditambah top-3 dokumen dari `rag_documents` (pgvector cosine).
+  - LLM OpenAI-compatible via `LLM_PROVIDER=kenari`, `LLM_BASE_URL=https://kenari.id/v1`, `LLM_CHAT_MODEL=deepseek-v4-1-flash-1214`, `LLM_API_KEY`. System prompt melarang angka di luar konteks dan diagnosis medis.
+  - Embedding lokal: `EMBED_MODEL=intfloat/multilingual-e5-base` (sentence-transformers, 768 dimensi, prefix `query:`/`passage:`, `normalize_embeddings=True`).
+  - Ingest: `python -m backend.rag_ingest` membaca `rag_docs/*.md`, chunk per heading `##`, embed, ganti isi `rag_documents` (6 dokumen -> 21 chunk).
+- **Frontend:** `VITE_CHAT_ENABLED=true` di `frontend/.env` mengaktifkan `ProposedChatDrawer` di dashboard (badge rute `QUERY DATABASE` / `RAG DOKUMEN` / `HYBRID` + sitasi); kartu fitur 06 di landing berubah tag `AKTIF` + tautan ke dashboard.
+- **Self-check:** `python -m backend.test_chat_selfcheck`.
+- **Catatan:** router berbasis heuristik kata kunci, belum function-calling LLM; pertanyaan tanpa kata kunci data hanya masuk jalur dokumen.
 
 ---
 

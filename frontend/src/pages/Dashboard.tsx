@@ -209,7 +209,11 @@ const ProposedChatDrawer: React.FC = () => {
               >
                 {m.mode && (
                   <span className={`rag-route${m.mode === 'dokumen' ? ' rag-route--doc' : ''}`}>
-                    {m.mode === 'database' ? 'QUERY DATABASE' : 'RAG DOKUMEN'}
+                    {m.mode === 'database'
+                      ? 'QUERY DATABASE'
+                      : m.mode === 'hybrid'
+                        ? 'HYBRID'
+                        : 'RAG DOKUMEN'}
                   </span>
                 )}
                 <div>{m.content}</div>

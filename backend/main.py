@@ -2,7 +2,7 @@ import os
 import threading
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException
@@ -19,17 +19,35 @@ from backend.telegram_bot import broadcast_daily_notifications, start_telegram_p
 WIB = ZoneInfo("Asia/Jakarta")
 
 
+def _already_broadcast_today(today: date) -> bool:
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT 1 FROM fact_notifikasi_telegram
+            WHERE (sent_at AT TIME ZONE 'Asia/Jakarta')::date = %s
+            LIMIT 1
+            """,
+            (today,),
+        )
+        return cur.fetchone() is not None
+
+
 def _daily_scheduler_loop(stop_event: threading.Event):
-    last_run_date = None
+    last_run_date: date | None = None
+    last_attempt: datetime | None = None
     while not stop_event.is_set():
         now = datetime.now(WIB)
-        if now.hour == 6 and now.minute < 10 and last_run_date != now.date():
-            try:
-                run_daily_pipeline()
-                broadcast_daily_notifications()
-            except Exception as exc:
-                print(f"[scheduler] pipeline error: {exc}")
-            last_run_date = now.date()
+        if now.hour >= 6 and last_run_date != now.date():
+            due = last_attempt is None or (now - last_attempt).total_seconds() >= 1800
+            if due:
+                last_attempt = now
+                try:
+                    if not _already_broadcast_today(now.date()):
+                        run_daily_pipeline()
+                        broadcast_daily_notifications()
+                    last_run_date = now.date()
+                except Exception as exc:
+                    print(f"[scheduler] pipeline error: {exc}")
         stop_event.wait(30)
 
 

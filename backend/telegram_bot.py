@@ -167,6 +167,25 @@ def _compose_error_msg(
 
 def broadcast_daily_notifications() -> dict[str, Any]:
     obs_id, summary_msg, alert_cities = _build_java_summary()
+    tipe = "alert" if alert_cities else "ringkasan"
+
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT status_kirim FROM fact_notifikasi_telegram WHERE waktu_id = %s AND tipe_pesan = %s",
+            (obs_id, tipe),
+        )
+        existing = cur.fetchone()
+        if existing and existing["status_kirim"] == "sukses":
+            return {
+                "status_kirim": "sukses",
+                "tipe_pesan": tipe,
+                "jumlah_wilayah_alert": len(alert_cities),
+                "subscriber_terkirim": 0,
+                "subscriber_gagal": 0,
+                "error": None,
+                "skipped": True,
+            }
+
     sent_subs = 0
     failed_subs = 0
 
@@ -208,6 +227,12 @@ def broadcast_daily_notifications() -> dict[str, Any]:
             INSERT INTO fact_notifikasi_telegram (
                 waktu_id, tipe_pesan, jumlah_wilayah_alert, daftar_wilayah_json, status_kirim, error_msg
             ) VALUES (%s, %s, %s, %s::jsonb, %s, %s)
+            ON CONFLICT (waktu_id, tipe_pesan) DO UPDATE SET
+                jumlah_wilayah_alert = EXCLUDED.jumlah_wilayah_alert,
+                daftar_wilayah_json = EXCLUDED.daftar_wilayah_json,
+                status_kirim = EXCLUDED.status_kirim,
+                error_msg = EXCLUDED.error_msg,
+                sent_at = NOW()
             """,
             (obs_id, tipe, len(alert_cities), json.dumps(alert_cities[:25]), status, error_msg),
         )

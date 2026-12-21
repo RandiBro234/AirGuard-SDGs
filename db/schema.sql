@@ -134,6 +134,10 @@ CREATE TABLE IF NOT EXISTS fact_notifikasi_telegram (
     sent_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Idempotensi: satu log per (tanggal data, tipe pesan)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_fact_notif_waktu_tipe
+ON fact_notifikasi_telegram (waktu_id, tipe_pesan);
+
 -- ============================================================
 -- VECTOR STORE (Hybrid RAG Chatbot)
 -- ============================================================

@@ -3202,6 +3202,12 @@ a {
   line-height: 1.45;
 }
 
+.alert-errorbox--warn {
+  border-color: #ebd07c;
+  background: #fff8e6;
+  color: #7d5108;
+}
+
 .alert-cross {
   margin-bottom: 14px;
   padding: 10px 12px;

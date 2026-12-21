@@ -414,6 +414,12 @@ export const AlertVerification: React.FC = () => {
                       </div>
                     )}
 
+                    {selected.status_kirim === 'sukses' && selected.error_msg && (
+                      <div className="alert-errorbox alert-errorbox--warn" role="status">
+                        <strong>Peringatan sebagian:</strong> {selected.error_msg}
+                      </div>
+                    )}
+
                     {crossCheck && (
                       <div
                         className={`alert-cross${

@@ -1,3 +1,4 @@
+import html
 import json
 import os
 import threading
@@ -82,15 +83,15 @@ def _wilayah_report_text(wilayah_id: int) -> tuple[str, bool, str]:
         for v in (r["pm_now"], r["pm_h1"], r["pm_h2"])
     )
     header = "<b>PERINGATAN DINI PM2.5 (TIDAK SEHAT)</b>" if is_alert else "<b>Laporan Harian AirGuard SDGs</b>"
-    rek = r["rek_h1"] if (r["pm_h1"] or 0) >= (r["pm_now"] or 0) else r["rek_now"]
+    rek = html.escape(str(r["rek_h1"] if (r["pm_h1"] or 0) >= (r["pm_now"] or 0) else r["rek_now"] or ""))
     lines = [
         header,
-        f"Wilayah: <b>{r['nama_kabkota']}</b> ({r['provinsi']})",
+        f"Wilayah: <b>{html.escape(str(r['nama_kabkota']))}</b> ({html.escape(str(r['provinsi']))})",
         f"Tanggal Data: {latest['tanggal']}",
         "",
-        f"Hari Ini : <b>{r['pm_now']:.1f} ug/m3</b> ({r['kat_now']})",
-        f"Besok H+1: <b>{r['pm_h1']:.1f} ug/m3</b> ({r['kat_h1']})" if r["pm_h1"] is not None else "Besok H+1: -",
-        f"Lusa H+2 : <b>{r['pm_h2']:.1f} ug/m3</b> ({r['kat_h2']})" if r["pm_h2"] is not None else "Lusa H+2 : -",
+        f"Hari Ini : <b>{r['pm_now']:.1f} ug/m3</b> ({html.escape(str(r['kat_now']))})",
+        f"Besok H+1: <b>{r['pm_h1']:.1f} ug/m3</b> ({html.escape(str(r['kat_h1']))})" if r["pm_h1"] is not None else "Besok H+1: -",
+        f"Lusa H+2 : <b>{r['pm_h2']:.1f} ug/m3</b> ({html.escape(str(r['kat_h2']))})" if r["pm_h2"] is not None else "Lusa H+2 : -",
         "",
         f"Anjuran: {rek}",
     ]
@@ -133,7 +134,7 @@ def _build_java_summary() -> tuple[int, str, list[str]]:
         if any(v is not None and v > 55.4 for v in (r["pm_now"], r["pm_h1"], r["pm_h2"]))
     ]
     top5 = "\n".join(
-        f"- {r['nama_kabkota']}: H+1 <b>{r['pm_h1']:.1f}</b> | H+2 <b>{r['pm_h2']:.1f} ug/m3</b>"
+        f"- {html.escape(r['nama_kabkota'])}: H+1 <b>{r['pm_h1']:.1f}</b> | H+2 <b>{r['pm_h2']:.1f} ug/m3</b>"
         for r in rows[:5] if r["pm_h1"] is not None and r["pm_h2"] is not None
     )
     msg = (
@@ -145,6 +146,25 @@ def _build_java_summary() -> tuple[int, str, list[str]]:
     return obs_id, msg, alert_cities
 
 
+def _compose_error_msg(
+    status: str,
+    failed_subs: int,
+    total_subs: int,
+    first_sub_err: str | None,
+    admin_err: str | None,
+) -> str | None:
+    parts: list[str] = []
+    if failed_subs:
+        first_err = first_sub_err or "pesan ditolak Telegram"
+        if status == "sukses":
+            parts.append(f"{failed_subs}/{total_subs} subscriber gagal: {first_err}")
+        else:
+            parts.append(f"Semua subscriber gagal ({total_subs}): {first_err}")
+    if admin_err:
+        parts.append(admin_err)
+    return "; ".join(parts) if parts else None
+
+
 def broadcast_daily_notifications() -> dict[str, Any]:
     obs_id, summary_msg, alert_cities = _build_java_summary()
     sent_subs = 0
@@ -154,13 +174,16 @@ def broadcast_daily_notifications() -> dict[str, Any]:
         cur.execute("SELECT chat_id, wilayah_id FROM dim_telegram_subscriber WHERE is_active = TRUE")
         subs = cur.fetchall()
 
+    sub_errors: list[str] = []
     for s in subs:
         txt, _, _ = _wilayah_report_text(s["wilayah_id"])
-        ok, _ = _send_message(s["chat_id"], txt)
+        ok, err = _send_message(s["chat_id"], txt)
         if ok:
             sent_subs += 1
         else:
             failed_subs += 1
+            if err:
+                sub_errors.append(err)
 
     admin_ok, admin_err = (True, None)
     if ADMIN_CHAT_ID:
@@ -171,6 +194,14 @@ def broadcast_daily_notifications() -> dict[str, Any]:
     tipe = "alert" if alert_cities else "ringkasan"
     status = "sukses" if (sent_subs > 0 or (ADMIN_CHAT_ID and admin_ok)) else "gagal"
 
+    error_msg = _compose_error_msg(
+        status,
+        failed_subs,
+        len(subs),
+        sub_errors[0] if sub_errors else None,
+        admin_err,
+    )
+
     with get_conn() as conn, conn.cursor() as cur:
         cur.execute(
             """
@@ -178,7 +209,7 @@ def broadcast_daily_notifications() -> dict[str, Any]:
                 waktu_id, tipe_pesan, jumlah_wilayah_alert, daftar_wilayah_json, status_kirim, error_msg
             ) VALUES (%s, %s, %s, %s::jsonb, %s, %s)
             """,
-            (obs_id, tipe, len(alert_cities), json.dumps(alert_cities[:25]), status, admin_err),
+            (obs_id, tipe, len(alert_cities), json.dumps(alert_cities[:25]), status, error_msg),
         )
         conn.commit()
 
@@ -188,7 +219,7 @@ def broadcast_daily_notifications() -> dict[str, Any]:
         "jumlah_wilayah_alert": len(alert_cities),
         "subscriber_terkirim": sent_subs,
         "subscriber_gagal": failed_subs,
-        "error": admin_err,
+        "error": error_msg,
     }
 
 
@@ -225,7 +256,7 @@ def _handle_update(upd: dict):
         report, _, _ = _wilayah_report_text(wil["wilayah_id"])
         _send_message(
             chat_id,
-            f"Lokasi tersimpan: <b>{wil['nama_kabkota']}</b> (~{wil['jarak_km']} km).\nNotifikasi harian aktif pukul 06:00 WIB.\n\n{report}",
+            f"Lokasi tersimpan: <b>{html.escape(str(wil['nama_kabkota']))}</b> (~{wil['jarak_km']} km).\nNotifikasi harian aktif pukul 06:00 WIB.\n\n{report}",
             reply_markup={"remove_keyboard": True},
         )
         return
@@ -254,6 +285,11 @@ def _handle_update(upd: dict):
             cur.execute("UPDATE dim_telegram_subscriber SET is_active = FALSE WHERE chat_id = %s", (chat_id,))
             conn.commit()
         _send_message(chat_id, "Notifikasi harian dinonaktifkan. Ketik /start kapan saja untuk aktifkan kembali.")
+    elif text.startswith("/help"):
+        _send_message(
+            chat_id,
+            "Perintah tersedia:\n/start - daftarkan atau perbarui lokasi GPS\n/cek - laporan PM2.5 wilayah Anda\n/berhenti - nonaktifkan notifikasi harian",
+        )
 
 
 def _polling_loop(stop_event: threading.Event):
@@ -273,6 +309,21 @@ def _polling_loop(stop_event: threading.Event):
 def start_telegram_polling() -> threading.Event | None:
     if not BOT_TOKEN:
         return None
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            client.post(
+                f"{API_BASE}/setMyCommands",
+                json={
+                    "commands": [
+                        {"command": "start", "description": "Daftarkan atau perbarui lokasi GPS"},
+                        {"command": "cek", "description": "Laporan PM2.5 wilayah Anda"},
+                        {"command": "berhenti", "description": "Nonaktifkan notifikasi harian"},
+                        {"command": "help", "description": "Daftar perintah"},
+                    ]
+                },
+            )
+    except Exception:
+        pass
     stop_event = threading.Event()
     t = threading.Thread(target=_polling_loop, args=(stop_event,), daemon=True)
     t.start()

@@ -206,3 +206,13 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`frontend/src/styles.css`:** gaya `.impact-*`, `.whatif-*`, `.map-detail__history`, `.detail-history__empty`; `.whatif-grid` 1 kolom di mobile.
 - **`DESIGN_WEBSITE.md` §8.1–8.2 + `PROGRESS.md` §23; tanpa dependency baru, tanpa perubahan backend.**
 - **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; Chrome headless 1440×900: tab Analisis 6 kartu, dampak penduduk `4,5 jt / 134,0 jt / 20,8 jt jiwa`, slider -30% → rata-rata `36,6 → 25,6`, Tidak Sehat `15 → 0`, 36 wilayah membaik; drawer Kudus menampilkan 2 sparkline, `clientHeight=scrollHeight=831` (tanpa scroll internal); mobile `/dashboard#analisis` dan `?kode=33.19&horizon=1` `scrollWidth=390`; 0 console error.
+
+### 24. Penuntasan Telegram Bot & Verifikasi Alert (21 Des)
+- **`backend/telegram_bot.py`:**
+  - Escape HTML (`html.escape`) pada nama wilayah, provinsi, nama kategori, dan teks anjuran di `_wilayah_report_text` dan `_build_java_summary` agar nama dengan `&`/`<` tidak memecah `parse_mode=HTML`.
+  - `_compose_error_msg(...)` menyatukan galat: kegagalan sebagian subscriber (`1/3 subscriber gagal: ...`) dan galat admin tetap tercatat di `error_msg` walau `status_kirim = 'sukses'`; kasus semua subscriber gagal -> `Semua subscriber gagal (N): ...`.
+  - Perintah `/help` ditambah; `start_telegram_polling()` mendaftarkan `setMyCommands` (`start`, `cek`, `berhenti`, `help`) ke BotFather menu.
+- **`frontend/src/pages/AlertVerification.tsx` + `styles.css`:** panel detail menampilkan kotak peringatan kuning (`Peringatan sebagian`) bila `status_kirim === 'sukses'` tetapi `error_msg` tidak kosong.
+- **`backend/test_telegram_bot_selfcheck.py` (baru):** self-check assert untuk `_compose_error_msg` (5 kasus + fallback pesan ditolak).
+- **Verifikasi:** `python -m backend.test_telegram_bot_selfcheck` lulus; `_wilayah_report_text(105)` menghasilkan laporan Kota Malang valid; uvicorn di-restart, `/api/health` ok, `getMyCommands` mengembalikan 4 perintah, `/api/telegram/logs` tetap 3 log; `npx tsc --noEmit` + `npx vite build` lulus.
+- **Catatan:** `TELEGRAM_CHAT_ID` tetap kosong (admin ringkasan belum aktif) dan subscriber masih 1; RAG ditunda ke akhir.

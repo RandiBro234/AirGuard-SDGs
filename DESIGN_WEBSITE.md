@@ -379,7 +379,19 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 - Sort default: horizon terpilih menurun. Pencarian case-insensitive pada `nama_kabkota`.
 - Ekspor CSV: data terfilter/terurut, kolom `kode_kabkota, nama_kabkota, provinsi, pm25_hari_ini, kategori_hari_ini, pm25_h1, kategori_h1, pm25_h2, kategori_h2`; nama file `airguard_<horizon>_<tanggal_akhir>.csv`.
 
-### 8.6 Chatbot Hybrid RAG — Desain UI
+### 8.6 Verifikasi Alert Telegram - `/verifikasi-alert`
+
+**Status:** aktif (21 Des 2026). Halaman terpisah, tidak mengubah 5 tab dashboard.
+
+- Route `/verifikasi-alert` (`frontend/src/pages/AlertVerification.tsx`, didaftarkan di `App.tsx`); link masuk dari tombol `Verifikasi Alert` di topbar dashboard dan tombol `Verifikasi alert` di seksi Notifikasi landing.
+- Data: `GET /api/telegram/logs?limit=50` (`active_subscribers`, `logs[]`: `notif_id`, `tanggal`, `tipe_pesan`, `jumlah_wilayah_alert`, `daftar_wilayah_json`, `status_kirim`, `error_msg`, `sent_at`) + `GET /api/ews?horizon=1` untuk mapping nama ke kode dan verifikasi silang.
+- Isi: 4 KPI (subscriber aktif, total broadcast, sukses, gagal), tabel log (waktu kirim WIB, tanggal data, tipe `ALERT`/`RINGKASAN`, jumlah wilayah, status, aksi), filter `Semua/Sukses/Gagal`, tombol `Unduh CSV`, panel detail per baris (status, pesan galat bila gagal, daftar wilayah sebagai chip ke `/dashboard?kode=<kode>&horizon=1`, `Salin JSON`).
+- Verifikasi silang: untuk log bertanggal sama dengan observasi terakhir, bandingkan `jumlah_wilayah_alert` dengan hitungan `/api/ews` (hari ini / H+1 / H+2 > 55,4 µg/m³); badge `cocok` atau tampilkan selisih.
+- Catatan yang ditampilkan: `daftar_wilayah_json` disimpan backend maksimal 25 nama (`alert_cities[:25]`); log global per broadcast, bukan status per subscriber; isi pesan tidak disimpan di DB.
+- Responsif: 1440×900 `scrollWidth=1425`; mobile 390×844 `scrollWidth=390`, kartu KPI 2 kolom, tabel scroll horizontal, panel detail menumpuk di bawah.
+- Tidak ada perubahan backend/DB.
+
+### 8.7 Chatbot Hybrid RAG - Desain UI
 
 **Status:** belum aktif. Backend belum punya endpoint `/api/chat` dan `LLM_API_KEY` masih kosong. UI hanya berupa desain/mock + drawer yang dimatikan secara default.
 

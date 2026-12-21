@@ -732,6 +732,9 @@ export const Landing: React.FC = () => {
                   <a href="/dashboard" className="btn btn--ghost-light btn--sm">
                     Lihat dashboard
                   </a>
+                  <a href="/verifikasi-alert" className="btn btn--ghost-light btn--sm">
+                    Verifikasi alert
+                  </a>
                 </div>
 
                 <ul className="telegram-cmd-list">

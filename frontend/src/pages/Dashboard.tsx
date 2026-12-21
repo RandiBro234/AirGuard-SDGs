@@ -561,6 +561,12 @@ export const Dashboard: React.FC = () => {
               </div>
             )}
             <a
+              href="/verifikasi-alert"
+              className="btn btn--ghost btn--sm"
+            >
+              Verifikasi Alert
+            </a>
+            <a
               href="https://t.me/airguard_jawa_ews_bot"
               target="_blank"
               rel="noreferrer"

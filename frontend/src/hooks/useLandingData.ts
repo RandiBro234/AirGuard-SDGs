@@ -11,12 +11,7 @@ export const WASPADA_THRESHOLD = 15.5;
 
 export type HorizonKey = 'd0' | 'd1' | 'd2';
 
-export type KategoriName =
-  | 'Baik'
-  | 'Sedang'
-  | 'Tidak Sehat'
-  | 'Sangat Tidak Sehat'
-  | 'Berbahaya';
+export type KategoriName = 'Baik' | 'Sedang' | 'Tidak Sehat';
 
 export interface KategoriStyle {
   nama: KategoriName;
@@ -27,6 +22,7 @@ export interface KategoriStyle {
   rekomendasiDefault: string;
 }
 
+/* UI ringkas 3 tingkat (hijau/kuning/merah); backend tetap 5 ambang BMKG/ISPU. */
 export const BMKG_CATEGORIES: readonly KategoriStyle[] = [
   {
     nama: 'Baik',
@@ -39,39 +35,21 @@ export const BMKG_CATEGORIES: readonly KategoriStyle[] = [
   },
   {
     nama: 'Sedang',
-    fill: '#3f90c6',
-    chipText: '#1f5e86',
-    chipBg: 'rgba(63, 144, 198, 0.14)',
+    fill: '#e8a52f',
+    chipText: '#7a4f06',
+    chipBg: 'rgba(232, 165, 47, 0.16)',
     rangeLabel: '15,6 – 55,4 µg/m³',
     rekomendasiDefault:
       'Kelompok sensitif (anak, lansia, penderita gangguan pernapasan) sebaiknya mengurangi aktivitas berat di luar ruangan.',
   },
   {
     nama: 'Tidak Sehat',
-    fill: '#e8a52f',
-    chipText: '#8a5a08',
-    chipBg: 'rgba(232, 165, 47, 0.14)',
-    rangeLabel: '55,5 – 150,4 µg/m³',
-    rekomendasiDefault:
-      'Gunakan masker filtrasi partikulat (N95/KN95) saat beraktivitas di luar dan batasi olahraga luar ruang.',
-  },
-  {
-    nama: 'Sangat Tidak Sehat',
     fill: '#d24c3b',
     chipText: '#9a2c1f',
     chipBg: 'rgba(210, 76, 59, 0.14)',
-    rangeLabel: '150,5 – 250,4 µg/m³',
+    rangeLabel: '> 55,4 µg/m³',
     rekomendasiDefault:
-      'Kurangi aktivitas luar ruangan; pertimbangkan penyaring udara di dalam ruang tertutup.',
-  },
-  {
-    nama: 'Berbahaya',
-    fill: '#8258b3',
-    chipText: '#5a3784',
-    chipBg: 'rgba(130, 88, 179, 0.14)',
-    rangeLabel: '> 250,4 µg/m³',
-    rekomendasiDefault:
-      'Kondisi kewaspadaan tinggi; tetap berada di dalam ruangan dengan ventilasi tertutup.',
+      'Gunakan masker filtrasi partikulat (N95/KN95) saat beraktivitas di luar dan batasi olahraga luar ruang.',
   },
 ] as const;
 
@@ -81,23 +59,36 @@ const CATEGORY_MAP = new Map<string, KategoriStyle>(
   BMKG_CATEGORIES.map((c) => [c.nama.toLowerCase(), c])
 );
 
+/* Petakan nama 5 tingkat BMKG dari API ke 3 tingkat UI. */
+export function ringkasKategori(nama: string | null | undefined): KategoriName | null {
+  const key = (nama || '').trim().toLowerCase();
+  if (!key) return null;
+  if (key === 'baik') return 'Baik';
+  if (key === 'sedang') return 'Sedang';
+  if (key === 'tidak sehat' || key === 'tidak_sehat') return 'Tidak Sehat';
+  if (
+    key === 'sangat tidak sehat' ||
+    key === 'sangat_tidak_sehat' ||
+    key === 'berbahaya'
+  ) {
+    return 'Tidak Sehat';
+  }
+  return null;
+}
+
 export function kategoriFromValue(value: number | null | undefined): KategoriName | null {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   if (value <= 15.5) return 'Baik';
   if (value <= 55.4) return 'Sedang';
-  if (value <= 150.4) return 'Tidak Sehat';
-  if (value <= 250.4) return 'Sangat Tidak Sehat';
-  return 'Berbahaya';
+  return 'Tidak Sehat';
 }
 
 export function getKategoriStyle(
   nama: string | null | undefined,
   fallbackValue?: number | null
 ): KategoriStyle | null {
-  const key = (nama || '').trim().toLowerCase();
-  if (key && CATEGORY_MAP.has(key)) {
-    return CATEGORY_MAP.get(key)!;
-  }
+  const mapped = ringkasKategori(nama);
+  if (mapped) return CATEGORY_MAP.get(mapped.toLowerCase())!;
   const derived = kategoriFromValue(fallbackValue);
   return derived ? CATEGORY_MAP.get(derived.toLowerCase()) ?? null : null;
 }
@@ -206,8 +197,6 @@ const CATEGORY_BOUNDS: Record<KategoriName, [number, number]> = {
   Baik: [0, 15.5],
   Sedang: [15.5, 55.4],
   'Tidak Sehat': [55.4, 150.4],
-  'Sangat Tidak Sehat': [150.4, 250.4],
-  Berbahaya: [250.4, 400.4],
 };
 
 export function getCategoryFill(
@@ -520,9 +509,22 @@ export function getRowValue(row: EwsRow, horizon: HorizonKey): number | null {
 }
 
 export function getRowKategori(row: EwsRow, horizon: HorizonKey): string {
-  if (horizon === 'd0') return row.kategori_hari_ini;
-  if (horizon === 'd1') return row.kategori_h1 || kategoriFromValue(row.pm25_h1) || 'Sedang';
-  return row.kategori_h2 || kategoriFromValue(row.pm25_h2) || 'Sedang';
+  const raw =
+    horizon === 'd0'
+      ? row.kategori_hari_ini
+      : horizon === 'd1'
+      ? row.kategori_h1 || kategoriFromValue(row.pm25_h1)
+      : row.kategori_h2 || kategoriFromValue(row.pm25_h2);
+  return ringkasKategori(raw) ?? 'Sedang';
+}
+
+function ringkasDistribusi(raw: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = { Baik: 0, Sedang: 0, 'Tidak Sehat': 0 };
+  for (const [k, v] of Object.entries(raw || {})) {
+    const mapped = ringkasKategori(k);
+    if (mapped) out[mapped] = (out[mapped] ?? 0) + (Number(v) || 0);
+  }
+  return out;
 }
 
 export function getDistribusi(
@@ -533,9 +535,55 @@ export function getDistribusi(
   },
   horizon: HorizonKey
 ): Record<string, number> {
-  if (horizon === 'd0') return source.distribusi_hari_ini;
-  if (horizon === 'd1') return source.distribusi_h1;
-  return source.distribusi_h2;
+  const raw =
+    horizon === 'd0'
+      ? source.distribusi_hari_ini
+      : horizon === 'd1'
+      ? source.distribusi_h1
+      : source.distribusi_h2;
+  return ringkasDistribusi(raw);
+}
+
+/* Remap confusion matrix 5x5 dari API menjadi 3x3; hitung ulang akurasi & macro F1. */
+export function ringkasConfusion(m: RegresiMetrik): {
+  labels: KategoriName[];
+  matrix: number[][];
+  akurasi: number | null;
+  macroF1: number | null;
+} {
+  const targets = BMKG_CATEGORIES.map((c) => c.nama);
+  const srcLabels = m.labels ?? [];
+  const idx = new Map<string, number>();
+  srcLabels.forEach((lbl) => {
+    const mapped = ringkasKategori(lbl);
+    if (mapped && !idx.has(mapped)) idx.set(mapped, targets.indexOf(mapped));
+  });
+  const matrix = targets.map(() => targets.map(() => 0));
+  (m.confusion_matrix ?? []).forEach((rowVals, ri) => {
+    const rTarget = idx.get(ringkasKategori(srcLabels[ri]) ?? '');
+    if (rTarget === undefined) return;
+    rowVals.forEach((cell, ci) => {
+      const cTarget = idx.get(ringkasKategori(srcLabels[ci]) ?? '');
+      if (cTarget === undefined) return;
+      matrix[rTarget][cTarget] += Number(cell) || 0;
+    });
+  });
+  const total = matrix.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0);
+  const trace = matrix.reduce((s, r, i) => s + r[i], 0);
+  const f1s: number[] = [];
+  targets.forEach((_, i) => {
+    const tp = matrix[i][i];
+    const rowSum = matrix[i].reduce((a, b) => a + b, 0);
+    const colSum = matrix.reduce((s, r) => s + r[i], 0);
+    const denom = rowSum + colSum;
+    f1s.push(denom > 0 ? (2 * tp) / denom : 0);
+  });
+  return {
+    labels: targets,
+    matrix,
+    akurasi: total > 0 ? trace / total : null,
+    macroF1: f1s.length ? f1s.reduce((a, b) => a + b, 0) / f1s.length : null,
+  };
 }
 
 /* ---------- Fallback Preview Data (Landing Only) ---------- */

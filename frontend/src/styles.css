@@ -18,17 +18,13 @@
   --ok: #1f9d6b;
   --ok-text: #1b7a58;
 
-  /* 5-level BMKG/ISPU palette */
+  /* 3-level compact palette (remap from 5 BMKG/ISPU thresholds) */
   --cat-baik: #3aa873;
   --cat-baik-ink: #1c6b46;
-  --cat-sedang: #3f90c6;
-  --cat-sedang-ink: #1f5e86;
-  --cat-ts: #e8a52f;
-  --cat-ts-ink: #8a5a08;
-  --cat-sts: #d24c3b;
-  --cat-sts-ink: #9a2c1f;
-  --cat-berbahaya: #8258b3;
-  --cat-berbahaya-ink: #5a3784;
+  --cat-sedang: #e8a52f;
+  --cat-sedang-ink: #7a4f06;
+  --cat-ts: #d24c3b;
+  --cat-ts-ink: #9a2c1f;
 
   --shadow-card: 0 1px 2px rgba(16, 32, 40, 0.03);
   --shadow-hover: 0 12px 28px rgba(16, 32, 40, 0.08);
@@ -284,7 +280,7 @@ a {
 }
 
 .status-dot--preview {
-  background: var(--cat-ts);
+  background: var(--cat-sedang);
 }
 
 /* ---------- Brand ---------- */
@@ -560,7 +556,7 @@ a {
 }
 
 .hero-eyebrow__dot.is-preview {
-  background: var(--cat-ts);
+  background: var(--cat-sedang);
   animation: none;
 }
 

@@ -923,10 +923,7 @@ export const JavaMap: React.FC<JavaMapProps> = ({
             const kat = row ? getRowKategori(row, horizon) : null;
             const st = getKategoriStyle(kat, val);
             const fill = st ? st.fill : NO_DATA_FILL;
-            const isAlertCat =
-              st?.nama === 'Tidak Sehat' ||
-              st?.nama === 'Sangat Tidak Sehat' ||
-              st?.nama === 'Berbahaya';
+            const isAlertCat = st?.nama === 'Tidak Sehat';
             const isHovered = paperHovered?.kode === p.kode;
             const baseOpacity = isAlertCat ? 0.94 : 0.56;
             const activeOpacity = isAlertCat ? 1 : 0.8;

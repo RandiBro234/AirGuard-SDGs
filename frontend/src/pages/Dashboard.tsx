@@ -32,6 +32,7 @@ import {
   getRowValue,
   isDataStale,
   normalizeKode,
+  ringkasConfusion,
 } from '../hooks/useLandingData';
 import { useMapSelection } from '../hooks/useMapSelection';
 
@@ -443,10 +444,7 @@ export const Dashboard: React.FC = () => {
 
     const activeAvg = horizon === 'd0' ? avgD0 : horizon === 'd1' ? avgD1 : avgD2;
     const dist = ewsBox.data ? getDistribusi(ewsBox.data, horizon) : {};
-    const activeTidakSehat =
-      (dist['Tidak Sehat'] ?? 0) +
-      (dist['Sangat Tidak Sehat'] ?? 0) +
-      (dist['Berbahaya'] ?? 0);
+    const activeTidakSehat = dist['Tidak Sehat'] ?? 0;
 
     return {
       avgD0,
@@ -497,7 +495,7 @@ export const Dashboard: React.FC = () => {
           csvEscape(r.nama_kabkota),
           csvEscape(r.provinsi),
           csvEscape(r.pm25_hari_ini?.toFixed(2)),
-          csvEscape(r.kategori_hari_ini),
+          csvEscape(getRowKategori(r, 'd0')),
           csvEscape(r.pm25_h1 !== null ? r.pm25_h1.toFixed(2) : ''),
           csvEscape(getRowKategori(r, 'd1')),
           csvEscape(r.pm25_h2 !== null ? r.pm25_h2.toFixed(2) : ''),
@@ -700,7 +698,7 @@ export const Dashboard: React.FC = () => {
                   <strong className="mono">
                     {formatInt(analisisStats.activeTidakSehat)} kabupaten/kota
                   </strong>{' '}
-                  berada pada kategori Tidak Sehat ke atas (&gt; 55,4 µg/m³). Provinsi dengan
+                  berada pada kategori Tidak Sehat (&gt; 55,4 µg/m³). Provinsi dengan
                   rata-rata tertinggi adalah{' '}
                   <strong>{analisisStats.provRanking[0]?.provinsi ?? '—'}</strong> (
                   <span className="mono">
@@ -739,7 +737,7 @@ export const Dashboard: React.FC = () => {
                     <div className="dash-card__head">
                       <div>
                         <div className="eyebrow">Distribusi Wilayah</div>
-                        <h2 className="dash-card__title">Komposisi risiko 5 kategori</h2>
+                        <h2 className="dash-card__title">Komposisi risiko 3 tingkat</h2>
                       </div>
                       <span className="dash-card__right">{horizon.toUpperCase()}</span>
                     </div>
@@ -1040,7 +1038,9 @@ export const Dashboard: React.FC = () => {
             ) : (
               <>
                 <div className="dash-grid-2" style={{ marginBottom: 16 }}>
-                  {analitikBox.data.metrik.map((m) => (
+                  {analitikBox.data.metrik.map((m) => {
+                    const rc = ringkasConfusion(m);
+                    return (
                     <section key={m.horizon_hari} className="dash-card">
                       <div className="dash-card__head">
                         <div>
@@ -1084,34 +1084,34 @@ export const Dashboard: React.FC = () => {
                           </div>
                         </div>
                         <div className="metric-mini">
-                          <div className="metric-mini__k">Akurasi kategori</div>
+                          <div className="metric-mini__k">Akurasi kategori (3 tingkat)</div>
                           <div className="metric-mini__v">
-                            {formatPercent(m.akurasi_kategori, 1)}
+                            {formatPercent(rc.akurasi, 1)}
                           </div>
                         </div>
                         <div className="metric-mini">
-                          <div className="metric-mini__k">Macro F1</div>
-                          <div className="metric-mini__v">{formatDecimal(m.macro_f1, 3)}</div>
+                          <div className="metric-mini__k">Macro F1 (3 tingkat)</div>
+                          <div className="metric-mini__v">{formatDecimal(rc.macroF1, 3)}</div>
                         </div>
                       </div>
 
                       <div className="eyebrow" style={{ marginBottom: 8 }}>
-                        CONFUSION MATRIX 5 KATEGORI (baris: aktual, kolom: prediksi)
+                        CONFUSION MATRIX 3 KATEGORI (baris: aktual, kolom: prediksi)
                       </div>
                       <div className="cm-scroll">
                         <table className="cm-table">
                           <thead>
                             <tr>
                               <th>Aktual \ Pred</th>
-                              {m.labels.map((lbl) => (
+                              {rc.labels.map((lbl) => (
                                 <th key={lbl}>{lbl}</th>
                               ))}
                             </tr>
                           </thead>
                           <tbody>
-                            {m.confusion_matrix.map((rowVals, ri) => (
-                              <tr key={m.labels[ri] ?? ri}>
-                                <th style={{ textAlign: 'left' }}>{m.labels[ri] ?? ri}</th>
+                            {rc.matrix.map((rowVals, ri) => (
+                              <tr key={rc.labels[ri] ?? ri}>
+                                <th style={{ textAlign: 'left' }}>{rc.labels[ri] ?? ri}</th>
                                 {rowVals.map((cell, ci) => (
                                   <td
                                     key={ci}
@@ -1127,12 +1127,13 @@ export const Dashboard: React.FC = () => {
                       </div>
 
                       <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--faint)' }}>
-                        Confusion matrix dihitung dari prediksi regresi yang dipetakan ke 5 ambang
-                        BMKG/ISPU; classifier 3 kelas (Baik/Sedang/Tidak Sehat) adalah model
-                        pendukung, bukan sumber confusion matrix ini.
+                        Matriks 5 ambang BMKG/ISPU dari prediksi regresi digabung menjadi 3 tingkat
+                        tampilan (Baik / Sedang / Tidak Sehat). Akurasi dan Macro F1 dihitung ulang
+                        dari matriks 3×3; classifier 3 kelas tetap model pendukung.
                       </p>
                     </section>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="dash-grid-2" style={{ marginBottom: 16 }}>
@@ -1499,7 +1500,7 @@ export const Dashboard: React.FC = () => {
                                 {formatPm25(r.pm25_hari_ini)}
                               </span>
                               <CategoryChip
-                                kategori={r.kategori_hari_ini}
+                                kategori={getRowKategori(r, 'd0')}
                                 fallbackValue={r.pm25_hari_ini}
                               />
                             </div>

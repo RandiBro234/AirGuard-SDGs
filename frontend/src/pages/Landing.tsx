@@ -244,10 +244,7 @@ export const Landing: React.FC = () => {
   const activeDist = useMemo(() => getDistribusi(overview, horizon), [overview, horizon]);
 
   const horizonAlertCount = useMemo(() => {
-    const fromDist =
-      (activeDist['Tidak Sehat'] ?? 0) +
-      (activeDist['Sangat Tidak Sehat'] ?? 0) +
-      (activeDist['Berbahaya'] ?? 0);
+    const fromDist = activeDist['Tidak Sehat'] ?? 0;
     if (fromDist > 0 || Object.keys(activeDist).length > 0) return fromDist;
     return ews.items.filter((r) => (getRowValue(r, horizon) ?? 0) > 55.4).length;
   }, [activeDist, ews.items, horizon]);
@@ -504,7 +501,7 @@ export const Landing: React.FC = () => {
                     <span className="tag">AKTIF</span>
                   </div>
                   <p className="feature-card__desc">
-                    MAE, RMSE, R², skill vs persistence, confusion matrix 5 kategori, serta
+                    MAE, RMSE, R², skill vs persistence, confusion matrix 3 kategori, serta
                     feature importance terbuka untuk kedua horizon prediksi.
                   </p>
                 </div>
@@ -704,8 +701,8 @@ export const Landing: React.FC = () => {
             </div>
 
             <div className="method-note">
-              Kategori risiko memakai 5 ambang BMKG/ISPU (Baik, Sedang, Tidak Sehat, Sangat Tidak
-              Sehat, Berbahaya) yang dipetakan dari prediksi regresi; bukan diagnosis medis.
+              Kategori risiko memakai 3 tingkat ringkas dari 5 ambang BMKG/ISPU (Baik, Sedang,
+              Tidak Sehat) yang dipetakan dari prediksi regresi; bukan diagnosis medis.
             </div>
           </div>
         </section>

@@ -104,7 +104,7 @@ Nama internal boleh berbeda selama perilaku, tampilan, dan kontrak data sesuai d
 
 - Bahasa Indonesia baku, ringkas, operasional. Hindari hiperbola dan klaim medis.
 - Istilah baku di seluruh UI:
-  - **Kategori risiko:** `Baik`, `Sedang`, `Tidak Sehat`, `Sangat Tidak Sehat`, `Berbahaya` (5 tingkat BMKG/ISPU).
+  - **Kategori risiko:** `Baik`, `Sedang`, `Tidak Sehat` (3 tingkat tampilan, hijau/kuning/merah) — remap UI dari 5 ambang BMKG/ISPU di backend (`Sangat Tidak Sehat` + `Berbahaya` digabung ke `Tidak Sehat`).
   - **Horizon:** `Aktual` (hari ini, H+0), `Besok` (H+1), `Lusa` (H+2). Tag teknis memakai `H+1`/`H+2`.
   - **Wilayah:** `kabupaten/kota`, `Pulau Jawa · 6 provinsi · 119 kabupaten/kota`.
   - **Ambang alert:** `> 55,4 µg/m³` (= mulai kategori Tidak Sehat).
@@ -139,15 +139,15 @@ Nama internal boleh berbeda selama perilaku, tampilan, dan kontrak data sesuai d
 | `--alert-soft` | `#fff7f4` | Latar kartu waspada, border `#f2d6ca` |
 | `--ok` | `#1f9d6b` | Titik live, delta turun (`#1b7a58`) |
 
-### 3.2 Palet kategori risiko (5 tingkat) — satu sumber warna
+### 3.2 Palet kategori risiko (3 tingkat tampilan) — satu sumber warna
 
-| Kategori | Rentang (µg/m³) | Warna isi peta | Warna teks chip |
+Backend tetap menyimpan 5 ambang BMKG/ISPU; UI hanya menampilkan 3 tingkat (hijau/kuning/merah). `Sangat Tidak Sehat` + `Berbahaya` digabung ke `Tidak Sehat`.
+
+| Kategori UI | Rentang (µg/m³) | Warna isi peta | Warna teks chip |
 |---|---|---|---|
 | Baik | 0 – 15,5 | `#3aa873` | `#1c6b46` |
-| Sedang | 15,6 – 55,4 | `#3f90c6` | `#1f5e86` |
-| Tidak Sehat | 55,5 – 150,4 | `#e8a52f` | `#8a5a08` |
-| Sangat Tidak Sehat | 150,5 – 250,4 | `#d24c3b` | `#9a2c1f` |
-| Berbahaya | > 250,4 | `#8258b3` | `#5a3784` |
+| Sedang | 15,6 – 55,4 | `#e8a52f` | `#7a4f06` |
+| Tidak Sehat | > 55,4 | `#d24c3b` | `#9a2c1f` |
 
 Aturan pemakaian:
 - **Peta:** isi opak (0,92 di basemap kertas; 0,68 di atas citra satelit) + garis batas putih tipis. Wilayah tanpa data = `#d7dedb`.
@@ -277,7 +277,7 @@ Latar putih `--surface`, border bawah hairline, tinggi `min-height: calc(100svh 
 - **Kolom kanan (`MapCard`):**
   - Kartu radius `20 px`, border `1 px --line`, shadow halus, latar `--surface`. Header: judul horizon + tanggal mono + segmented control `.map-tabs` (`Aktual` | `Besok · H+1` | `Lusa · H+2`).
   - Peta choropleth 119 kab/kota (`JavaMap mode="paper"`): kategori alert (`Tidak Sehat` ke atas) beropasitas kuat, `Baik`/`Sedang` beropasitas lebih lembut namun tetap berwarna; label provinsi di luar poligon; hover tooltip menampilkan nama kab/kota, nilai µg/m³, dan badge kategori; marker pulse pada wilayah tertinggi + callout `Tertinggi: <nama> <nilai> µg/m³`; transisi `fill 300ms ease` saat ganti horizon.
-  - Legend ringkas di bawah peta (5 kategori + jumlah sesuai horizon + `AMBANG 55,4 µg/m³`).
+  - Legend ringkas di bawah peta (3 kategori + jumlah sesuai horizon + `AMBANG 55,4 µg/m³`).
   - Strip `TopRegions`: 3 baris kompak (nomor `01–03`, nama singkat, nilai, `CategoryChip`), ikut berubah sesuai horizon.
 - Data: `/api/overview`, `/api/ews?horizon=1`. Fallback: data pratinjau + label `PRATINJAU DATA`.
 
@@ -348,7 +348,7 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 - Panel intisari 1 paragraf naratif yang dihitung dari data: rata-rata horizon terpilih, jumlah `Tidak Sehat`, provinsi dengan rata-rata tertinggi.
 - Grid kartu:
   - Grafik tren 30 hari (`/api/tren?days=30`): aktual (garis gelap), H+1 (teal putus), H+2 (abu titik), pita ketidakpastian H+1, garis ambang 55,4 + label, penanda `hari ini`.
-  - Komposisi risiko 5 kategori: bar distribusi + persentase dari 119.
+  - Komposisi risiko 3 tingkat: bar distribusi + persentase dari 119.
   - Urutan provinsi: bar rata-rata per provinsi (dihitung dari `ews.items`).
   - 5 wilayah naik tercepat: `pm25_hari_ini → pm25_h1` + delta.
 - Data: `/api/tren?days=30`, `/api/ews?horizon=1`.
@@ -365,7 +365,7 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 - Header: eyebrow `EVALUASI MODEL · LIGHTGBM REGRESI H+1 & H+2`, judul `Transparansi kinerja model`, meta `SPLIT KRONOLOGIS · TRAIN 2022–2024 · VALIDASI 2025 · TEST 2026`.
 - 2 kartu metrik (H+1 dan H+2) dari `analitik.metrik[]`:
   - Nilai: MAE, RMSE, R², Bias, Skill vs persistence, Akurasi kategori, Macro F1, Persistence MAE.
-  - Label confusion matrix: `CONFUSION MATRIX 5 KATEGORI (baris: aktual, kolom: prediksi)`; diagonal diberi tint teal; sel 0 ditampilkan `·`.
+  - Label confusion matrix: `CONFUSION MATRIX 3 KATEGORI (baris: aktual, kolom: prediksi)`; matriks 5×5 dari API digabung jadi 3×3 (akurasi & Macro F1 dihitung ulang); diagonal diberi tint teal; sel 0 ditampilkan `·`.
   - Catatan: confusion matrix dihitung dari prediksi regresi yang dipetakan ke 5 ambang BMKG; classifier 3 kelas (Baik/Sedang/Tidak Sehat) adalah model pendukung, bukan sumber confusion matrix ini.
 - Feature importance top 10: bar horizontal (`fitur`, `importance`), skala relatif terhadap nilai terbesar.
 - Galat per provinsi (H+1, `galat_provinsi`): bar MAE urut terburuk + jumlah sampel.
@@ -431,7 +431,7 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 `kode_kabkota`, `nama_kabkota`, `provinsi`, `tipe`, `latitude`, `longitude`, `penduduk`, `zona_klaster`, `pm25_hari_ini`, `kategori_hari_ini`, `warna_hari_ini` (abaikan), `wind_speed_10m`, `pm25_h1`, `kategori_h1`, `warna_h1` (abaikan), `kategori_cls_h1`, `proba_h1` (`{baik, sedang, tidak_sehat}`), `pm25_h2`, `kategori_h2`, `warna_h2` (abaikan), `kategori_cls_h2`, `proba_h2`, `rekomendasi_h1`, `rekomendasi_h2`.
 
 **Metrik (`analitik.metrik[]`):**
-`horizon_hari`, `jumlah_sampel`, `mae`, `rmse`, `r2`, `bias`, `persistence_mae`, `skill_vs_persistence` (rasio 0–1), `akurasi_kategori` (rasio 0–1), `macro_f1`, `labels` (5 kategori), `confusion_matrix` (5×5).
+`horizon_hari`, `jumlah_sampel`, `mae`, `rmse`, `r2`, `bias`, `persistence_mae`, `skill_vs_persistence` (rasio 0–1), `akurasi_kategori` (rasio 0–1), `macro_f1`, `labels` (5 kategori asli API), `confusion_matrix` (5×5 asli API; diremap ke 3×3 di frontend lewat `ringkasConfusion`).
 
 **Item pendukung:**
 - `galat_provinsi[]`: `provinsi`, `horizon_hari`, `jumlah_sampel`, `mae`, `rmse`, `bias`.
@@ -526,9 +526,9 @@ Aturan: tidak boleh ada overflow horizontal (`documentElement.scrollWidth <= inn
 
 1. **5 tab dashboard penuh:** Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah.
 2. **6 kartu fitur landing:** 5 `AKTIF`, 1 `RANCANGAN` (Asisten Tanya AirGuard).
-3. **Palet kategori tunggal:** `#3aa873`, `#3f90c6`, `#e8a52f`, `#d24c3b`, `#8258b3` (6.2/3.2), dipakai konsisten di peta, chip, legenda, grafik.
+3. **Palet kategori tunggal (3 tingkat tampilan):** `#3aa873` (Baik), `#e8a52f` (Sedang), `#d24c3b` (Tidak Sehat) (6.2/3.2), dipakai konsisten di peta, chip, legenda, grafik. Backend tetap 5 ambang BMKG/ISPU; remap di frontend via `ringkasKategori`.
 4. **UX data tertunda:** pill status `DATA TERTUNDA · <tanggal>` + banner tipis di dashboard bila `tanggal_h1 < hari ini`.
-5. **Classifier 3 kelas** diselaraskan nanti ke ≤15,5 / ≤55,4; label `Tidak Sehat` dibaca sebagai `≥ Tidak Sehat`; tidak memengaruhi UI 5 kategori.
+5. **Classifier 3 kelas** diselaraskan nanti ke ≤15,5 / ≤55,4; label `Tidak Sehat` dibaca sebagai `≥ Tidak Sehat`; UI memakai 3 tingkat yang sama.
 6. **Layer hotspot 2 tingkat** menunggu kontrak data ML; tidak masuk UI.
 7. **Drawer RAG** di dashboard default mati (`VITE_CHAT_ENABLED=false`); landing tetap menampilkan mock berlabel `RANCANGAN` / `Desain UI · belum aktif`.
 
@@ -545,7 +545,7 @@ Aturan: tidak boleh ada overflow horizontal (`documentElement.scrollWidth <= inn
 - [ ] Mock Telegram dan mock RAG tampil, tidak mengirim request, berlabel jelas.
 - [ ] `/dashboard` punya 5 tab dengan URL hash; reload tetap di tab yang sama.
 - [ ] Tab Peta: satelit tampil, horizon switch, drag/zoom/klik wilayah, panel detail, Top 5 toggle, tutup panel, tanpa mengganggu klik path.
-- [ ] Tab Analisis: 4 KPI, intisari, grafik tren, distribusi 5 kategori, ranking provinsi, 5 naik tercepat.
+- [ ] Tab Analisis: 4 KPI, intisari, grafik tren, distribusi 3 tingkat, ranking provinsi, 5 naik tercepat.
 - [ ] Tab Proyeksi: filter provinsi, grafik aktual+proyeksi, klimatologi, kalender risiko, rekomendasi.
 - [ ] Tab Evaluasi: metrik H+1/H+2, confusion matrix, feature importance, galat provinsi, episode + riwayat.
 - [ ] Tab Semua Wilayah: cari, filter provinsi, sort horizon, ekspor CSV, aksi `Peta` membuka wilayah di tab Peta.

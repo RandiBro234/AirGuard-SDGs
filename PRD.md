@@ -75,6 +75,7 @@ AirGuard v2 mengubah sistem menjadi platform peringatan dini (*Early Warning Sys
   - `55,5 – 150,4 µg/m³` → **Tidak Sehat** (Alert Trigger)
   - `150,5 – 250,4 µg/m³` → **Sangat Tidak Sehat** (Alert Trigger)
   - `> 250,4 µg/m³` → **Berbahaya** (Alert Trigger)
+  - **Tampilan UI (3 tingkat ringkas):** backend tetap memakai 5 ambang di atas; frontend memetakan `Sangat Tidak Sehat` + `Berbahaya` ke **Tidak Sehat** sehingga UI hanya menampilkan **Baik** (hijau `#3aa873`), **Sedang** (kuning `#e8a52f`), **Tidak Sehat** (merah `#d24c3b`). Distribusi, legend, chip, peta, dan confusion matrix (5×5 → 3×3) diremap lewat `ringkasKategori`, `ringkasDistribusi`, `ringkasConfusion` di `frontend/src/hooks/useLandingData.ts`.
 
 ### 4.3 Notifikasi & Alert Telegram Harian (Berbasis GPS Lokal + Ringkasan)
 - **Mode Koneksi Lokal:** Menggunakan **Telegram Long Polling (`getUpdates`)** via `httpx` di dalam FastAPI sehingga berjalan di `localhost` tanpa domain publik/HTTPS webhook.
@@ -103,32 +104,36 @@ Menggunakan arsitektur Star Schema untuk memisahkan entitas deskriptif (*dimensi
 - **Tabel RAG (ekstensi `pgvector`):**
   - `rag_documents` (`doc_id` PK, `sumber`, `judul`, `konten`, `metadata_json`, `embedding VECTOR(...)`)
 
-### 4.5 Web Dashboard React.js (Migrasi dari `dashboard_ews`)
-Mengadopsi visualisasi inti dan identitas biru-bersih dari `dashboard_ews`, dipecah menjadi halaman terstruktur dengan filter Provinsi/Kabkota dan penandaan jelas batas estimasi grid CAMS (~40 km) & disclaimer non-medis:
+### 4.5 Web Frontend React.js (Landing Page + Dashboard 5 Tab)
 
-1. **Beranda (Overview):**
-   - Hero status terbaru + pratinjau cepat H+1 & H+2.
-   - 4 KPI utama (jumlah wilayah, penduduk tercakup, rentang hari historis, akurasi/MAE model aktif).
-   - Panduan 5 ambang BMKG/ISPU & keterkaitan SDGs (3, 11, 13).
-2. **EWS Harian (H+1 & H+2):**
-   - Filter Provinsi, pilih Kab/Kota detail, toggle horizon **Besok (H+1)** vs **Lusa (H+2)**, dan ekspor CSV.
-   - 4 kartu ringkasan jumlah wilayah per status + delta terhadap hari ini.
-   - Kartu status kota-kota besar berpenduduk terbanyak.
-   - **Peta Interaktif GeoJSON Jawa** (`dashboard/referensi/batas_kabkota_jawa.geojson`) dengan toggle **Status Prediksi** vs **Zona Klaster K-Means** (`rendah-stabil`, `sedang-musiman`, `tinggi-persisten`).
-   - **Kartu Detail Wilayah:** angka PM2.5 hari ini vs prediksi H+1 & H+2, tren perubahan, kecepatan angin + indikator ventilasi udara (`lemah < 7,2 km/jam`, `sedang`, `baik ≥ 14,4 km/jam`), serta rekomendasi kesehatan dinamis.
-   - **Peringkat Top 10** kab/kota dengan prediksi PM2.5 tertinggi.
-3. **Proyeksi Musiman:**
-   - Grafik garis tren historis 120 hari terakhir + proyeksi musiman tahun berjalan/berikutnya beserta pita simpangan baku, garis batas bahaya, dan latar zona musim (Hujan, Pancaroba, Kemarau).
-   - Heatmap kalender risiko bulanan per Provinsi atau Kab/Kota pilihan + rekomendasi kebijakan otomatis.
-4. **Analitik & Evaluasi:**
-   - Metrik regresi model H+1 & H+2 (MAE, RMSE, R², Bias, Skill vs Persistence) + confusion matrix dari pemetaan kategori BMKG.
-   - Tren Aktual vs Prediksi, galat per bulan & per provinsi, grafik *feature importance*, korelasi PM2.5 dengan variabel cuaca & polutan lain, serta riwayat episode polusi berturut-turut (`> 55,4 µg/m³`).
+**Spesifikasi desain & teknis:** lihat `DESIGN_WEBSITE.md` (spesifikasi final frontend). PRD hanya mengatur lingkup produk.
+
+Stack terkunci: React 19 + TypeScript + Vite 6, CSS custom properties (tanpa Tailwind/UI kit), SVG peta & chart buatan sendiri. Dua halaman terpisah:
+
+- **Landing page (`/`)** — publik, 5 seksi full-viewport + footer, navbar sticky scroll dalam halaman (`Ringkasan`, `Fitur`, `Dampak`, `Cara Kerja`, `Notifikasi`), tombol `Buka Dashboard`.
+  - Hero: ringkasan kondisi + peta choropleth 119 kab/kota (Aktual/Besok/Lusa) + KPI H+1.
+  - **6 kartu fitur:** 5 `AKTIF` (Peringatan Dini H+1/H+2, Peta Risiko PM2.5, Proyeksi Musiman, Evaluasi Model Terbuka, Notifikasi Telegram GPS) + 1 `RANCANGAN` (Asisten Tanya AirGuard).
+  - SDG 3/11/13 dengan angka nyata dari API.
+  - Cara kerja 4 langkah (Open-Meteo → fitur per wilayah → 4 model LightGBM → alert Telegram).
+  - Notifikasi: kartu Telegram + mock desain chatbot Hybrid RAG (belum aktif, berlabel `RANCANGAN`).
+- **Dashboard (`/dashboard`)** — 5 tab penuh dengan URL hash:
+  1. **Peta** — peta satelit interaktif (`jawa-satelit-102.jpg` + 119 poligon), horizon Aktual/H+1/H+2, panel Top 5, panel detail wilayah, drag/zoom.
+  2. **Analisis** - 4 KPI, intisari naratif, tren 30 hari, komposisi risiko 3 tingkat, ranking provinsi, 5 wilayah naik tercepat.
+  3. **Proyeksi** — filter provinsi, seri 120 hari + proyeksi 30 hari, klimatologi bulanan, kalender risiko, rekomendasi.
+  4. **Evaluasi Model** - metrik H+1/H+2 (MAE, RMSE, R², bias, skill vs persistence), confusion matrix 3 kategori (remap dari 5×5 API), feature importance, galat provinsi, episode polusi + riwayat.
+  5. **Semua Wilayah** — tabel 119 baris, cari, filter provinsi, sort horizon, ekspor CSV, aksi buka wilayah di tab Peta.
+
+Aturan wajib: badge kejujuran data (`Data live` / `Pratinjau data` / `DATA TERTUNDA`), disclaimer `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`, tidak ada kata "hotspot", kategori 5 ambang BMKG/ISPU konsisten di peta/tabel/chip/grafik. Zona klaster K-Means dapat ditampilkan sebagai metadata wilayah, bukan lapisan utama.
 
 ### 4.6 Chatbot / Hybrid RAG Assistant
-- **Akses:** Panel drawer/widget mengambang di semua halaman React atau halaman khusus Tanya AirGuard.
-- **Arsitektur Hybrid:**
+- **Status:** belum aktif di backend (endpoint `/api/chat` belum ada, `LLM_API_KEY` belum terisi).
+- **Frontend (desain, sesuai `DESIGN_WEBSITE.md` §8.6):**
+  - Mock percakapan hybrid di landing (bagian seksi Notifikasi, `aria-hidden`, tidak mengirim request) — contoh rute `QUERY DATABASE` dan `RAG DOKUMEN` dengan sitasi.
+  - Drawer chatbot di dashboard disiapkan tetapi default mati (`VITE_CHAT_ENABLED=false`); tombol/drawer hanya dirender bila flag aktif.
+- **Arsitektur Hybrid (fase berikutnya):**
   1. **Structured Query Tool (Database):** Router LLM memanggil fungsi/tool FastAPI yang terikat ke query terparameterisasi pada `fact_observasi_harian`, `fact_prediksi_pm25`, dan `dim_wilayah` (aman dari SQL injection; tidak memberi akses write). Menjawab pertanyaan seperti: *"Berapa prediksi PM2.5 Kota Bekasi besok dan lusa?"*, *"Wilayah mana saja di Jawa Barat yang berstatus Tidak Sehat hari ini?"*.
   2. **Vector RAG (`pgvector`):** Mengambil konteks dari dokumen internal (ambang BMKG/ISPU, pedoman WHO, profil klaster K-Means, metodologi model, dokumentasi keterbatasan grid CAMS).
+- **Kontrak API yang direncanakan:** `POST /api/chat` body `{ message, history? }` → `{ answer, mode: "database"|"dokumen"|"hybrid", sitasi: [{judul, sumber}] }`.
 - **LLM Backend:** Cloud LLM API (Gemini API / OpenAI) lewat variabel environment di FastAPI (`LLM_API_KEY`, `LLM_PROVIDER`) dengan *grounding* ketat: angka PM2.5 wajib berasal dari hasil query database, bukan halucinasi model bahasa.
 
 ---
@@ -140,7 +145,7 @@ Mengadopsi visualisasi inti dan identitas biru-bersih dari `dashboard_ews`, dipe
 | **Fase 1: Infrastruktur & Database** | `docker-compose.yml` (Postgres + pgvector), skema Star Schema SQL/Alembic, skrip seed historis dari CSV. | Fondasi DB siap |
 | **Fase 2: Pipeline Data & Regresi ML** | Pelatihan ulang LightGBM Regressor H+1 & H+2 (+ evaluasi vs persistence), crawler inkremental polutan+cuaca, scheduler 06:00 WIB. | Data & prediksi H+1/H+2 terisi |
 | **Fase 3: Backend FastAPI & Telegram** | Endpoint REST (`/ews`, `/proyeksi`, `/analitik`, `/geojson`), integrasi Telegram Bot harian + alert `> 55,4 µg/m³`. | API & bot aktif |
-| **Fase 4: Frontend React.js** | Migrasi tampilan & grafik dari `dashboard_ews` (Beranda, EWS H+1/H+2, Proyeksi, Analitik) memakai Tailwind + Leaflet/Plotly. | Dashboard web jalan |
+| **Fase 4: Frontend React.js** | Landing page + Dashboard 5 tab (Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah) sesuai `DESIGN_WEBSITE.md`, React 19 + TS + Vite 6 + CSS custom properties, mock RAG di landing. | Landing & dashboard jalan |
 | **Fase 5: Hybrid Chatbot / RAG** | Indexing dokumen ke `pgvector`, tool query Postgres, endpoint `/chat`, komponen UI chat di React. | Asisten AI aktif |
 
 ---

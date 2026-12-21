@@ -140,6 +140,13 @@ function parseIsoParts(iso: string | null | undefined): [number, number, number]
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
+export function addDaysIso(iso: string | null | undefined, days: number): string {
+  const p = parseIsoParts(iso);
+  if (!p) return '';
+  const ms = Date.UTC(p[0], p[1] - 1, p[2]) + days * 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
 export function formatTanggalPendek(iso: string | null | undefined): string {
   const p = parseIsoParts(iso);
   if (!p) return '—';

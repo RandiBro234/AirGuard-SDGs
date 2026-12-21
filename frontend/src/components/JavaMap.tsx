@@ -376,6 +376,106 @@ const MapHoverHighlightSvg = React.forwardRef<
 
 MapHoverHighlightSvg.displayName = 'MapHoverHighlightSvg';
 
+/* ---------- Memoized Paper Map Layer (skips re-render on hover) ---------- */
+
+interface PaperKabLayerProps {
+  paths: PreparedPath[];
+  itemByKode: Map<string, EwsRow>;
+  horizon: HorizonKey;
+  activeCategory: string | null;
+  highlightThreshold: number | null;
+  highestKode: string | null;
+  selectedKode: string | null;
+  reducedMotion: boolean;
+  onSelect: (kode: string) => void;
+  onHover: (
+    e: React.MouseEvent<SVGPathElement>,
+    kode: string,
+    nama: string,
+    val: number | null,
+    kat: string | null
+  ) => void;
+  onLeave: (kode: string) => void;
+}
+
+const PaperKabLayer: React.FC<PaperKabLayerProps> = React.memo(
+  ({
+    paths,
+    itemByKode,
+    horizon,
+    activeCategory,
+    highlightThreshold,
+    highestKode,
+    selectedKode,
+    reducedMotion,
+    onSelect,
+    onHover,
+    onLeave,
+  }) => (
+    <g>
+      {paths.map((p) => {
+        const row = itemByKode.get(p.kode);
+        const val = row ? getRowValue(row, horizon) : null;
+        const kat = row ? getRowKategori(row, horizon) : null;
+        const st = getKategoriStyle(kat, val);
+        const fill = st ? st.fill : NO_DATA_FILL;
+        const isAlertCat = st?.nama === 'Tidak Sehat';
+        const isHighest = highestKode === p.kode;
+        const isSelected = selectedKode === p.kode;
+        const dimmedByLegend = Boolean(activeCategory && st?.nama !== activeCategory);
+        const meetsProfile =
+          highlightThreshold !== null &&
+          val !== null &&
+          val !== undefined &&
+          val >= highlightThreshold;
+        const baseOpacity = isAlertCat ? 0.94 : 0.56;
+        const fillOpacity = dimmedByLegend ? 0.12 : baseOpacity;
+        const strokeColor = isSelected
+          ? '#0B1F2A'
+          : isHighest
+          ? '#c43d1e'
+          : meetsProfile
+          ? '#e8b923'
+          : '#ffffff';
+        const strokeWidth = isSelected ? 2.4 : isHighest ? 2 : meetsProfile ? 1.6 : 0.65;
+
+        return (
+          <path
+            key={p.kode}
+            data-kode={p.kode}
+            d={p.d}
+            className={`java-map-paper__poly${isAlertCat && !reducedMotion ? ' is-pulse' : ''}`}
+            fill={fill}
+            fillOpacity={fillOpacity}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            vectorEffect="non-scaling-stroke"
+            onMouseEnter={(e) =>
+              onHover(e, p.kode, row?.nama_kabkota ?? p.nama, val, st?.nama ?? null)
+            }
+            onMouseMove={(e) =>
+              onHover(e, p.kode, row?.nama_kabkota ?? p.nama, val, st?.nama ?? null)
+            }
+            onMouseLeave={() => onLeave(p.kode)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(p.kode);
+            }}
+          >
+            <title>
+              {row
+                ? `${row.nama_kabkota}: ${formatPm25(val)} µg/m³ (${st?.nama ?? '—'})`
+                : p.nama}
+            </title>
+          </path>
+        );
+      })}
+    </g>
+  )
+);
+
+PaperKabLayer.displayName = 'PaperKabLayer';
+
 /* ---------- Main JavaMap Component ---------- */
 
 interface JavaMapProps {
@@ -389,6 +489,10 @@ interface JavaMapProps {
   activeCategories?: Set<KategoriName>;
   highlightRegister?: (fn: (kode: string | null) => void) => void;
   bottomLeftSlot?: React.ReactNode;
+  /* Landing paper-mode interactivity */
+  activeCategory?: string | null;
+  highlightThreshold?: number | null;
+  reducedMotion?: boolean;
 }
 
 export const JavaMap: React.FC<JavaMapProps> = ({
@@ -402,6 +506,9 @@ export const JavaMap: React.FC<JavaMapProps> = ({
   activeCategories,
   highlightRegister,
   bottomLeftSlot,
+  activeCategory = null,
+  highlightThreshold = null,
+  reducedMotion = false,
 }) => {
   const [kabkotaFeatures, setKabkotaFeatures] = useState<GeoFeature[]>([]);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -429,6 +536,16 @@ export const JavaMap: React.FC<JavaMapProps> = ({
     x: number;
     y: number;
   } | null>(null);
+  const [paperVb, setPaperVb] = useState<ViewBox>({
+    x: 0,
+    y: 0,
+    w: PAPER_W,
+    h: PAPER_H,
+  });
+  const paperVbRef = useRef<ViewBox>(paperVb);
+  paperVbRef.current = paperVb;
+  const paperAnimRef = useRef<number | null>(null);
+  const [paperSize, setPaperSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
   const dragRef = useRef<{
     pointerId: number;
@@ -579,6 +696,73 @@ export const JavaMap: React.FC<JavaMapProps> = ({
     if (!kabPaths.length) return;
     animateViewBoxTo(getTargetFitVb(containerAspect));
   }, [mode, normalizedSelected, activeProvince, kabPaths.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Paper mode wrapper size for leader line geometry
+  useEffect(() => {
+    if (mode !== 'paper' || !paperWrapRef.current) return;
+    const el = paperWrapRef.current;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) setPaperSize({ w: rect.width, h: rect.height });
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mode]);
+
+  // Paper mode: flyTo selected wilayah bbox, reset when cleared
+  useEffect(() => {
+    if (mode !== 'paper') return;
+    if (paperAnimRef.current !== null) {
+      cancelAnimationFrame(paperAnimRef.current);
+      paperAnimRef.current = null;
+    }
+    let target: ViewBox = { x: 0, y: 0, w: PAPER_W, h: PAPER_H };
+    const norm = selectedKode ? normalizeKode(selectedKode) : null;
+    const p = norm ? pathByKode.get(norm) : null;
+    if (p) {
+      const bw = Math.max(8, p.bbox.maxX - p.bbox.minX);
+      const bh = Math.max(8, p.bbox.maxY - p.bbox.minY);
+      const pad = 1.9;
+      const vw = Math.min(PAPER_W, Math.max(bw * pad, bh * pad * (PAPER_W / PAPER_H)));
+      const vh = vw * (PAPER_H / PAPER_W);
+      const cx = (p.bbox.minX + p.bbox.maxX) / 2;
+      const cy = (p.bbox.minY + p.bbox.maxY) / 2;
+      target = {
+        x: Math.max(0, Math.min(PAPER_W - vw, cx - vw / 2)),
+        y: Math.max(0, Math.min(PAPER_H - vh, cy - vh / 2)),
+        w: vw,
+        h: vh,
+      };
+    }
+    if (reducedMotion) {
+      setPaperVb(target);
+      return;
+    }
+    const start = paperVbRef.current;
+    const startTime = performance.now();
+    const duration = 520;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      setPaperVb({
+        x: start.x + (target.x - start.x) * ease,
+        y: start.y + (target.y - start.y) * ease,
+        w: start.w + (target.w - start.w) * ease,
+        h: start.h + (target.h - start.h) * ease,
+      });
+      if (t < 1) paperAnimRef.current = requestAnimationFrame(tick);
+      else paperAnimRef.current = null;
+    };
+    paperAnimRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (paperAnimRef.current !== null) {
+        cancelAnimationFrame(paperAnimRef.current);
+        paperAnimRef.current = null;
+      }
+    };
+  }, [mode, selectedKode, pathByKode, reducedMotion]);
 
   // ResizeObserver keeps full Java / selected area framed when drawer opens/closes
   useEffect(() => {
@@ -807,6 +991,31 @@ export const JavaMap: React.FC<JavaMapProps> = ({
     [onSelectWilayah]
   );
 
+  const handlePaperHover = useCallback(
+    (
+      e: React.MouseEvent<SVGPathElement>,
+      kode: string,
+      nama: string,
+      val: number | null,
+      kat: string | null
+    ) => {
+      const rect = paperWrapRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const x = Math.max(12, Math.min(rect.width - 12, e.clientX - rect.left));
+      const y = Math.max(12, e.clientY - rect.top);
+      setPaperHovered((curr) =>
+        curr && curr.kode === kode
+          ? { ...curr, x, y }
+          : { kode, nama, val, kat, x, y }
+      );
+    },
+    []
+  );
+
+  const handlePaperLeave = useCallback((kode: string) => {
+    setPaperHovered((curr) => (curr && curr.kode === kode ? null : curr));
+  }, []);
+
   const highestPoint = useMemo(() => {
     if (!highestRow) return null;
     return projectFn(highestRow.longitude, highestRow.latitude);
@@ -821,29 +1030,11 @@ export const JavaMap: React.FC<JavaMapProps> = ({
     const lonLines = [106, 108, 110, 112, 114];
     const latLines = [-6, -7, -8];
 
-    const handlePaperMove = (
-      e: React.MouseEvent<SVGPathElement>,
-      kode: string,
-      nama: string,
-      val: number | null,
-      kat: string | null
-    ) => {
-      const rect = paperWrapRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      setPaperHovered({
-        kode,
-        nama,
-        val,
-        kat,
-        x: Math.max(12, Math.min(rect.width - 12, e.clientX - rect.left)),
-        y: Math.max(12, e.clientY - rect.top),
-      });
-    };
-
     const highestShort = highestRow
       ? highestRow.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ')
       : '';
     const highestVal = highestRow ? getRowValue(highestRow, horizon) : null;
+    const highestKode = highestRow ? normalizeKode(highestRow.kode_kabkota) : null;
 
     return (
       <div
@@ -852,7 +1043,7 @@ export const JavaMap: React.FC<JavaMapProps> = ({
         onMouseLeave={() => setPaperHovered(null)}
       >
         <svg
-          viewBox={`0 0 ${PAPER_W} ${PAPER_H}`}
+          viewBox={`${paperVb.x} ${paperVb.y} ${paperVb.w} ${paperVb.h}`}
           role="img"
           aria-label="Peta choropleth PM2.5 119 kabupaten/kota di Pulau Jawa"
           style={{ width: '100%', height: 'auto' }}
@@ -917,48 +1108,19 @@ export const JavaMap: React.FC<JavaMapProps> = ({
             SAMUDRA HINDIA
           </text>
 
-          {kabPaths.map((p) => {
-            const row = itemByKode.get(p.kode);
-            const val = row ? getRowValue(row, horizon) : null;
-            const kat = row ? getRowKategori(row, horizon) : null;
-            const st = getKategoriStyle(kat, val);
-            const fill = st ? st.fill : NO_DATA_FILL;
-            const isAlertCat = st?.nama === 'Tidak Sehat';
-            const isHovered = paperHovered?.kode === p.kode;
-            const baseOpacity = isAlertCat ? 0.94 : 0.56;
-            const activeOpacity = isAlertCat ? 1 : 0.8;
-
-            return (
-              <path
-                key={p.kode}
-                d={p.d}
-                className="java-map-paper__poly"
-                fill={fill}
-                fillOpacity={isHovered ? activeOpacity : baseOpacity}
-                stroke={isHovered ? '#102028' : '#ffffff'}
-                strokeWidth={isHovered ? 1.4 : 0.65}
-                onMouseEnter={(e) =>
-                  handlePaperMove(e, p.kode, row?.nama_kabkota ?? p.nama, val, st?.nama ?? null)
-                }
-                onMouseMove={(e) =>
-                  handlePaperMove(e, p.kode, row?.nama_kabkota ?? p.nama, val, st?.nama ?? null)
-                }
-                onMouseLeave={() =>
-                  setPaperHovered((curr) => (curr?.kode === p.kode ? null : curr))
-                }
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectWilayah?.(p.kode);
-                }}
-              >
-                <title>
-                  {row
-                    ? `${row.nama_kabkota}: ${formatPm25(val)} µg/m³ (${st?.nama ?? '—'})`
-                    : p.nama}
-                </title>
-              </path>
-            );
-          })}
+          <PaperKabLayer
+            paths={kabPaths}
+            itemByKode={itemByKode}
+            horizon={horizon}
+            activeCategory={activeCategory}
+            highlightThreshold={highlightThreshold}
+            highestKode={highestKode}
+            selectedKode={normalizedSelected}
+            reducedMotion={reducedMotion}
+            onSelect={handleSelectPath}
+            onHover={handlePaperHover}
+            onLeave={handlePaperLeave}
+          />
 
           {provPaths.map((p) => (
             <path
@@ -971,6 +1133,17 @@ export const JavaMap: React.FC<JavaMapProps> = ({
               pointerEvents="none"
             />
           ))}
+
+          {paperHovered && pathByKode.get(paperHovered.kode) && (
+            <path
+              d={pathByKode.get(paperHovered.kode)!.d}
+              fill="rgba(15,92,92,0.12)"
+              stroke="#102028"
+              strokeWidth={1.6}
+              vectorEffect="non-scaling-stroke"
+              pointerEvents="none"
+            />
+          )}
 
           {PROVINCE_LABELS.map((lbl) => {
             const [lx, ly] = projectPaper(lbl.lon, lbl.lat);
@@ -996,6 +1169,22 @@ export const JavaMap: React.FC<JavaMapProps> = ({
 
           {highestPoint && (
             <g pointerEvents="none">
+              {paperSize.w > 0 && paperSize.h > 0 && (
+                <line
+                  x1={highestPoint[0]}
+                  y1={highestPoint[1]}
+                  x2={
+                    paperVb.x +
+                    ((paperSize.w - 110) / paperSize.w) * paperVb.w
+                  }
+                  y2={paperVb.y + (36 / paperSize.h) * paperVb.h}
+                  stroke="#c43d1e"
+                  strokeWidth={1.2}
+                  strokeDasharray="3 3"
+                  vectorEffect="non-scaling-stroke"
+                  opacity={0.85}
+                />
+              )}
               <circle
                 cx={highestPoint[0]}
                 cy={highestPoint[1]}

@@ -40,7 +40,8 @@ export interface MapSelectionState {
 
 export function useMapSelection(syncUrl = true): MapSelectionState {
   const [selectedKode, setSelectedKodeState] = useState<string | null>(() => {
-    const k = new URLSearchParams(window.location.search).get('kode');
+    const sp = new URLSearchParams(window.location.search);
+    const k = sp.get('kode') ?? sp.get('wilayah');
     return k ? normalizeKode(k) : null;
   });
 

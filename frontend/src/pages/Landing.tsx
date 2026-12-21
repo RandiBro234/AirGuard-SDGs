@@ -1,6 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { JavaMap } from '../components/JavaMap';
 import { ChatWidget } from '../components/ChatWidget';
+import { KpiCard } from '../components/hero/KpiCard';
+import { LocationCheck } from '../components/hero/LocationCheck';
+import { TimelineSlider } from '../components/hero/TimelineSlider';
+import { InsightLine } from '../components/hero/InsightLine';
+import { ProfileChips } from '../components/hero/ProfileChips';
+import { RegionMiniCard } from '../components/hero/RegionMiniCard';
+import { useHeroState } from '../hooks/useHeroState';
 import {
   AirGuardLogoMark,
   ArrowRightIcon,
@@ -15,15 +22,13 @@ import {
 import {
   BMKG_CATEGORIES,
   CHAT_ENABLED,
-  HorizonKey,
   formatInt,
   formatJutaPenduduk,
   formatPm25,
   formatTanggalPendek,
-  getDistribusi,
   getRowKategori,
   getRowValue,
-  isDataStale,
+  getStaleDaysCount,
   useLandingData,
 } from '../hooks/useLandingData';
 
@@ -44,173 +49,28 @@ function scrollToSection(id: SectionId) {
   el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
-interface KpiCardProps {
-  value: string;
-  unit?: string;
-  label: string;
-  sub?: string;
-  isAlert?: boolean;
-  tooltipText?: string;
-  delayMs?: number;
-}
-
-const KpiCard: React.FC<KpiCardProps> = ({
-  value,
-  unit,
-  label,
-  sub,
-  isAlert,
-  tooltipText,
-  delayMs = 0,
-}) => {
-  const [tipOpen, setTipOpen] = useState(false);
-
-  return (
-    <div
-      className="hero-kpi-card hero-anim"
-      style={{ animationDelay: `${delayMs}ms` }}
-      onMouseLeave={() => setTipOpen(false)}
-    >
-      <div className="hero-kpi-card__top">
-        <div className={`hero-kpi-card__val mono${isAlert ? ' is-alert' : ''}`}>
-          {value}
-          {unit && <span className="hero-kpi-card__unit">{unit}</span>}
-        </div>
-        {tooltipText && (
-          <div className="hero-kpi-tip-wrap">
-            <button
-              type="button"
-              className="hero-kpi-tip-btn"
-              aria-label={`Info ambang ${label}: ${tooltipText}`}
-              aria-expanded={tipOpen}
-              title={tooltipText}
-              onClick={() => setTipOpen((v) => !v)}
-              onFocus={() => setTipOpen(true)}
-              onBlur={() => setTipOpen(false)}
-            >
-              ?
-            </button>
-            {tipOpen && (
-              <div className="hero-kpi-popover" role="tooltip">
-                {tooltipText}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="hero-kpi-card__label">{label}</div>
-      {sub && <div className="hero-kpi-card__sub mono">{sub}</div>}
-    </div>
-  );
-};
-
-interface TopRegionsProps {
-  rows: ReturnType<typeof useLandingData>['ews']['items'];
-  horizon: HorizonKey;
-}
-
-const TopRegions: React.FC<TopRegionsProps> = ({ rows, horizon }) => (
-  <div className="hero-top3-strip" aria-label="Tiga wilayah PM2.5 tertinggi">
-    <div className="hero-top3-strip__head">
-      Top 3 wilayah ({horizon === 'd0' ? 'Aktual' : horizon === 'd1' ? 'H+1' : 'H+2'})
-    </div>
-    <div className="hero-top3-list">
-      {rows.map((row, idx) => {
-        const val = getRowValue(row, horizon);
-        const kat = getRowKategori(row, horizon);
-        const shortName = row.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ');
-        return (
-          <div key={row.kode_kabkota} className="hero-top3-item">
-            <span className="hero-top3-item__rank mono">0{idx + 1}</span>
-            <span className="hero-top3-item__name" title={row.nama_kabkota}>
-              {shortName}
-            </span>
-            <span className="hero-top3-item__val mono">{formatPm25(val)} µg/m³</span>
-            <CategoryChip kategori={kat} fallbackValue={val} />
-          </div>
-        );
-      })}
-    </div>
-  </div>
-);
-
-interface MapCardProps {
-  items: ReturnType<typeof useLandingData>['ews']['items'];
-  horizon: HorizonKey;
-  onChangeHorizon: (h: HorizonKey) => void;
-  horizonHeading: string;
-  horizonDate: string | null | undefined;
-  activeDist: Record<string, number>;
-  top3Rows: ReturnType<typeof useLandingData>['ews']['items'];
-}
-
-const MapCard: React.FC<MapCardProps> = ({
-  items,
-  horizon,
-  onChangeHorizon,
-  horizonHeading,
-  horizonDate,
-  activeDist,
-  top3Rows,
-}) => (
-  <div className="hero-map-card hero-anim" style={{ animationDelay: '160ms' }}>
-    <div className="hero-map-card__head">
-      <div>
-        <div className="eyebrow">Peta Risiko · {formatTanggalPendek(horizonDate)}</div>
-        <h2 className="hero-map-card__title">{horizonHeading}</h2>
-      </div>
-
-      <div className="map-tabs hero-horizon-tabs" role="group" aria-label="Pilih horizon peta">
-        <button
-          type="button"
-          className={`map-tabs__btn${horizon === 'd0' ? ' is-active' : ''}`}
-          onClick={() => onChangeHorizon('d0')}
-        >
-          Aktual
-        </button>
-        <button
-          type="button"
-          className={`map-tabs__btn${horizon === 'd1' ? ' is-active' : ''}`}
-          onClick={() => onChangeHorizon('d1')}
-        >
-          Besok · H+1
-        </button>
-        <button
-          type="button"
-          className={`map-tabs__btn${horizon === 'd2' ? ' is-active' : ''}`}
-          onClick={() => onChangeHorizon('d2')}
-        >
-          Lusa · H+2
-        </button>
-      </div>
-    </div>
-
-    <div className="hero-map-stage">
-      <JavaMap mode="paper" items={items} horizon={horizon} />
-    </div>
-
-    <div className="hero-map-meta">
-      <div className="hero-legend">
-        {BMKG_CATEGORIES.map((cat) => (
-          <span key={cat.nama} className="hero-legend__item">
-            <span className="hero-legend__dot" style={{ background: cat.fill }} />
-            <span>{cat.nama}</span>
-            <span className="hero-legend__count">({formatInt(activeDist[cat.nama] ?? 0)})</span>
-          </span>
-        ))}
-      </div>
-      <span className="hero-legend__threshold">
-        AMBANG 55,4 <span style={{ textTransform: 'none' }}>µg/m³</span>
-      </span>
-    </div>
-
-    <TopRegions rows={top3Rows} horizon={horizon} />
-  </div>
-);
-
 export const Landing: React.FC = () => {
   const { isFallback, overview, ews } = useLandingData();
-  const [horizon, setHorizon] = useState<HorizonKey>('d1');
+  const hero = useHeroState(ews, overview);
+  const {
+    horizon,
+    setHorizon,
+    dataDate,
+    dates,
+    selectedKode,
+    selectedRow,
+    selectWilayah,
+    profile,
+    profileDef,
+    selectProfile,
+    playing,
+    togglePlay,
+    activeCategory,
+    setActiveCategory,
+    reducedMotion,
+    avgByHorizon,
+    alertCountByHorizon,
+  } = hero;
   const [activeNav, setActiveNav] = useState<SectionId>('beranda');
 
   useEffect(() => {
@@ -233,34 +93,24 @@ export const Landing: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  const stale = !isFallback && isDataStale(overview.tanggal_h1);
+  const staleDays = isFallback ? 0 : getStaleDaysCount(dataDate);
+  const stale = staleDays > 1;
 
-  const horizonAvg = useMemo(() => {
-    const vals = ews.items
-      .map((r) => getRowValue(r, horizon))
-      .filter((v): v is number => v !== null && v !== undefined);
-    if (!vals.length) return null;
-    return vals.reduce((a, b) => a + b, 0) / vals.length;
-  }, [ews.items, horizon]);
-
-  const activeDist = useMemo(() => getDistribusi(overview, horizon), [overview, horizon]);
-
-  const horizonAlertCount = useMemo(() => {
-    const fromDist = activeDist['Tidak Sehat'] ?? 0;
-    if (fromDist > 0 || Object.keys(activeDist).length > 0) return fromDist;
-    return ews.items.filter((r) => (getRowValue(r, horizon) ?? 0) > 55.4).length;
-  }, [activeDist, ews.items, horizon]);
-
-  const horizonDate = useMemo(() => {
-    if (horizon === 'd0') return ews.tanggal_observasi || overview.tanggal_akhir;
-    if (horizon === 'd1') return ews.tanggal_h1 || overview.tanggal_h1;
-    return ews.tanggal_h2 || overview.tanggal_h2;
-  }, [horizon, ews, overview]);
-
+  const horizonAvg = avgByHorizon[horizon];
+  const horizonAlertCount = alertCountByHorizon[horizon];
   const horizonHeading =
     horizon === 'd0' ? 'Aktual · Hari Ini' : horizon === 'd1' ? 'Besok · H+1' : 'Lusa · H+2';
-
   const horizonShort = horizon === 'd0' ? 'Aktual' : horizon === 'd1' ? 'H+1' : 'H+2';
+  const horizonDate = dates[horizon];
+
+  const activeDist = useMemo(() => {
+    const out: Record<string, number> = { Baik: 0, Sedang: 0, 'Tidak Sehat': 0 };
+    for (const r of ews.items) {
+      const kat = getRowKategori(r, horizon);
+      out[kat] = (out[kat] ?? 0) + 1;
+    }
+    return out;
+  }, [ews.items, horizon]);
 
   const top3Rows = useMemo(() => {
     return [...ews.items]
@@ -268,11 +118,16 @@ export const Landing: React.FC = () => {
       .slice(0, 3);
   }, [ews.items, horizon]);
 
-  const dataDate = ews.tanggal_observasi || overview.tanggal_akhir;
-
   const previewRow = useMemo(() => {
     return ews.items[0] ?? overview.top_h1[0];
   }, [ews.items, overview.top_h1]);
+
+  const handleMapSelect = useCallback(
+    (kode: string | null) => {
+      if (kode) selectWilayah(kode, 'map');
+    },
+    [selectWilayah]
+  );
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, id: SectionId) => {
     e.preventDefault();
@@ -340,10 +195,11 @@ export const Landing: React.FC = () => {
                   </span>
                 </span>
                 {stale && (
-                  <span className="hero-stale-badge">
-                    DATA BELUM DIPERBARUI · {formatTanggalPendek(dataDate)}
-                  </span>
+                  <span className="hero-stale-badge">Tertunda {staleDays} hari</span>
                 )}
+                <span className="hero-data-date mono">
+                  Data per {formatTanggalPendek(dataDate)}
+                </span>
               </div>
 
               <h1 className="hero-title hero-anim" style={{ animationDelay: '80ms' }}>
@@ -355,26 +211,42 @@ export const Landing: React.FC = () => {
                 dibandingkan dengan ambang BMKG/ISPU.
               </p>
 
+              <LocationCheck
+                rows={ews.items}
+                horizon={horizon}
+                selectedRow={selectedRow}
+                onSelect={(kode) => selectWilayah(kode, 'lokasi')}
+                onClear={() => selectWilayah(null, null)}
+                profileLabel={profileDef.label}
+                profileAdvice={profile === 'umum' ? null : profileDef.advice}
+              />
+
               <div className="hero-kpis">
                 <KpiCard
-                  value={formatPm25(horizonAvg, 1)}
+                  value={horizonAvg}
+                  decimals={1}
                   unit="µg/m³"
                   label={`Rata-rata ${horizonShort}`}
                   tooltipText="Ambang > 55,4 µg/m³ = Tidak Sehat (BMKG/ISPU)."
                   delayMs={240}
+                  reducedMotion={reducedMotion}
                 />
                 <KpiCard
-                  value={formatInt(horizonAlertCount)}
+                  value={horizonAlertCount}
+                  decimals={0}
                   label={`Wilayah waspada ${horizonShort}`}
                   isAlert={horizonAlertCount > 0}
                   tooltipText="Jumlah kabupaten/kota dengan PM2.5 > 55,4 µg/m³ (Tidak Sehat ke atas)."
                   delayMs={320}
+                  reducedMotion={reducedMotion}
                 />
                 <KpiCard
-                  value={formatInt(overview.total_wilayah)}
+                  value={overview.total_wilayah}
+                  decimals={0}
                   label="Wilayah dipantau"
-                  sub={`Data per ${formatTanggalPendek(dataDate)}`}
+                  tooltipText="Total kabupaten/kota di Pulau Jawa yang dipantau."
                   delayMs={400}
+                  reducedMotion={reducedMotion}
                 />
               </div>
 
@@ -398,15 +270,110 @@ export const Landing: React.FC = () => {
             </div>
 
             <div className="hero-right">
-              <MapCard
-                items={ews.items}
-                horizon={horizon}
-                onChangeHorizon={setHorizon}
-                horizonHeading={horizonHeading}
-                horizonDate={horizonDate}
-                activeDist={activeDist}
-                top3Rows={top3Rows}
-              />
+              <div className="hero-map-card hero-anim" style={{ animationDelay: '160ms' }}>
+                <div className="hero-map-card__head">
+                  <div>
+                    <div className="eyebrow">Peta Risiko · {formatTanggalPendek(horizonDate)}</div>
+                    <h2 className="hero-map-card__title">{horizonHeading}</h2>
+                  </div>
+                  <TimelineSlider
+                    horizon={horizon}
+                    dates={dates}
+                    onChange={setHorizon}
+                    playing={playing}
+                    onTogglePlay={togglePlay}
+                    reducedMotion={reducedMotion}
+                  />
+                </div>
+
+                <InsightLine
+                  alertCount={alertCountByHorizon.d1}
+                  total={overview.total_wilayah}
+                  delta={alertCountByHorizon.d1 - alertCountByHorizon.d0}
+                />
+
+                <ProfileChips active={profile} onChange={selectProfile} />
+
+                <div className="hero-map-stage">
+                  <JavaMap
+                    mode="paper"
+                    items={ews.items}
+                    horizon={horizon}
+                    selectedKode={selectedKode}
+                    onSelectWilayah={handleMapSelect}
+                    activeCategory={activeCategory}
+                    highlightThreshold={profile === 'umum' ? null : profileDef.threshold}
+                    reducedMotion={reducedMotion}
+                  />
+                  {selectedRow && (
+                    <RegionMiniCard
+                      row={selectedRow}
+                      horizon={horizon}
+                      onClose={() => selectWilayah(null, null)}
+                    />
+                  )}
+                </div>
+
+                <div className="hero-map-meta">
+                  <div className="hero-legend" role="group" aria-label="Sorot kategori peta">
+                    {BMKG_CATEGORIES.map((cat) => {
+                      const on = activeCategory === cat.nama;
+                      const dim = activeCategory !== null && !on;
+                      return (
+                        <button
+                          key={cat.nama}
+                          type="button"
+                          className={`hero-legend__item hero-legend__btn${on ? ' is-active' : ''}${
+                            dim ? ' is-dim' : ''
+                          }`}
+                          aria-pressed={on}
+                          onClick={() =>
+                            setActiveCategory((curr) => (curr === cat.nama ? null : cat.nama))
+                          }
+                          title={`Sorot wilayah kategori ${cat.nama}`}
+                        >
+                          <span
+                            className="hero-legend__dot"
+                            style={{ background: cat.fill }}
+                          />
+                          <span>{cat.nama}</span>
+                          <span className="hero-legend__count">
+                            ({formatInt(activeDist[cat.nama] ?? 0)})
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="hero-legend__threshold">
+                    AMBANG 55,4 <span style={{ textTransform: 'none' }}>µg/m³</span>
+                  </span>
+                </div>
+
+                <div className="hero-top3-strip" aria-label="Tiga wilayah PM2.5 tertinggi">
+                  <div className="hero-top3-strip__head">
+                    Top 3 wilayah ({horizon === 'd0' ? 'Aktual' : horizon === 'd1' ? 'H+1' : 'H+2'})
+                  </div>
+                  <div className="hero-top3-list" key={horizon}>
+                    {top3Rows.map((row, idx) => {
+                      const val = getRowValue(row, horizon);
+                      const kat = getRowKategori(row, horizon);
+                      const shortName = row.nama_kabkota.replace(/^Kabupaten\s+/i, 'Kab. ');
+                      return (
+                        <div key={row.kode_kabkota} className="hero-top3-item hero-top3-item--in">
+                          <span className="hero-top3-item__rank mono">0{idx + 1}</span>
+                          <span className="hero-top3-item__name" title={row.nama_kabkota}>
+                            {shortName}
+                          </span>
+                          <span className="hero-top3-item__val mono">
+                            {formatPm25(val)} µg/m³
+                          </span>
+                          <CategoryChip kategori={kat} fallbackValue={val} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>

@@ -143,6 +143,43 @@ export const ResetViewIcon: React.FC<IconProps> = ({ size = 16 }) => (
   </svg>
 );
 
+export const ArrowUpIcon: React.FC<IconProps> = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path
+      d="M10 15.5v-11m0 0L5.5 9M10 4.5 14.5 9"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const ArrowDownIcon: React.FC<IconProps> = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path
+      d="M10 4.5v11m0 0L5.5 11M10 15.5 14.5 11"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const PlayIcon: React.FC<IconProps> = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M7 4.8v10.4L15.5 10 7 4.8Z" fill="currentColor" />
+  </svg>
+);
+
+export const PauseIcon: React.FC<IconProps> = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="5.5" y="4.8" width="3" height="10.4" rx="1" fill="currentColor" />
+    <rect x="11.5" y="4.8" width="3" height="10.4" rx="1" fill="currentColor" />
+  </svg>
+);
+
 export const ArrowRightIcon: React.FC<IconProps> = ({ size = 15 }) => (
   <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path

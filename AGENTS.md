@@ -16,7 +16,7 @@
 ## Essential Commands
 **Data Collection** (run first if data missing):
 ```powershell
-python src/data/ambil_data_airguard.py
+python src/data/ambil_data_airguard_baru.py
 ```
 Outputs: `data_mentah/*.csv` and `data_gabungan/airguard_harian_semua_kota.csv`
 

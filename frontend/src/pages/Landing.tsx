@@ -237,7 +237,7 @@ export const Landing: React.FC = () => {
     const vals = ews.items
       .map((r) => getRowValue(r, horizon))
       .filter((v): v is number => v !== null && v !== undefined);
-    if (!vals.length) return 44.2;
+    if (!vals.length) return null;
     return vals.reduce((a, b) => a + b, 0) / vals.length;
   }, [ews.items, horizon]);
 
@@ -765,19 +765,19 @@ export const Landing: React.FC = () => {
                     <div className="mock-cell">
                       <div className="mock-cell__label">Hari ini</div>
                       <div className="mock-cell__val">
-                        {formatPm25(previewRow?.pm25_hari_ini ?? 60.5)}
+                        {formatPm25(previewRow?.pm25_hari_ini)}
                       </div>
                     </div>
                     <div className="mock-cell">
                       <div className="mock-cell__label">Besok H+1</div>
                       <div className="mock-cell__val">
-                        {formatPm25(previewRow?.pm25_h1 ?? 63.1)}
+                        {formatPm25(previewRow?.pm25_h1)}
                       </div>
                     </div>
                     <div className="mock-cell">
                       <div className="mock-cell__label">Lusa H+2</div>
                       <div className="mock-cell__val">
-                        {formatPm25(previewRow?.pm25_h2 ?? 57.4)}
+                        {formatPm25(previewRow?.pm25_h2)}
                       </div>
                     </div>
                   </div>

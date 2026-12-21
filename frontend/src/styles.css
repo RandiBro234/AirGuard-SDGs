@@ -279,10 +279,6 @@ a {
   background: var(--alert);
 }
 
-.status-dot--preview {
-  background: var(--cat-sedang);
-}
-
 /* ---------- Brand ---------- */
 
 .brand {
@@ -650,12 +646,6 @@ a {
   font-weight: 500;
   color: var(--muted);
   line-height: 1.3;
-}
-
-.hero-kpi-card__sub {
-  margin-top: 3px;
-  font-size: 10px;
-  color: var(--faint);
 }
 
 .hero-kpi-tip-wrap {
@@ -3417,14 +3407,6 @@ a {
   }
   .hero-actions .btn {
     width: 100%;
-  }
-  .hero-horizon-tabs {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .hero-horizon-tabs::-webkit-scrollbar {
-    display: none;
   }
   .map-highest-callout {
     position: static;

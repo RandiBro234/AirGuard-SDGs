@@ -16,17 +16,17 @@ Dua permukaan dalam satu aplikasi frontend:
    `Ringkasan · Fitur · Dampak · Cara Kerja · Notifikasi`, plus tombol `Buka Dashboard`.
 2. **Dashboard (`/dashboard`)** — ruang kerja operator/peneliti dengan **5 tab penuh**:
    `Peta · Analisis · Proyeksi · Evaluasi Model · Semua Wilayah`.
-3. **Desain chatbot Hybrid RAG** — mock di landing (fitur ke-6 berstatus `RANCANGAN`) dan rancangan drawer di dashboard yang hanya aktif jika flag/API tersedia.
+3. **Chatbot Hybrid RAG aktif** — `ChatWidget` mengambang di landing dan dashboard (menyala via `VITE_CHAT_ENABLED=true`), kartu fitur ke-6 berstatus `AKTIF`.
 
 ### 0.2 Kunci keputusan (jangan diubah tanpa persetujuan)
 - **5 tab dashboard penuh** (bukan 3 tab).
-- **6 kartu fitur di landing**: 5 `AKTIF` + 1 `RANCANGAN` (Asisten Tanya AirGuard).
+- **6 kartu fitur di landing**: semuanya `AKTIF` saat `VITE_CHAT_ENABLED=true`; kartu 06 (Asisten Tanya AirGuard) jatuh ke `RANCANGAN` bila flag mati.
 - **Landing dan dashboard terpisah** (`/` vs `/dashboard`), berbagi token visual yang sama.
 - **Navbar landing = scroll dalam halaman** ke seksi `#beranda`, `#fitur`, `#sdg`, `#cara-kerja`, `#telegram`.
 - **Tema:** permukaan putih, border hairline `#e0e7e5`/`#e1e8e6`, bayangan halus, teal `#0f5c5c`, alert vermilion `#c43d1e`. Bukan neo-brutalis.
 - **Tanpa dependency UI tambahan.** Hanya `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `typescript`, `@types/react`, `@types/react-dom`.
 - **Tanpa kata "hotspot" di UI.** **Tanpa klaim medis.**
-- **Kategori risiko = 5 ambang BMKG/ISPU** (bukan 3 kelas). Classifier 3 kelas hanya pendukung.
+- **Kategori risiko tampilan = 3 tingkat** (Baik/Sedang/Tidak Sehat) hasil remap 5 ambang BMKG/ISPU di backend (§3.2); classifier 3 kelas hanya pendukung.
 - **Data nyata dari API**; jika API gagal, landing memakai fallback berlabel `Pratinjau data`, dashboard menampilkan pesan gagal per kartu.
 
 ### 0.3 Aset yang sudah disediakan (wajib dipakai, jangan dibuat ulang)
@@ -263,23 +263,27 @@ Aturan:
 Satu halaman, 5 seksi + footer. Navigasi hanya scroll di dalam halaman. Tiap seksi minimal satu viewport di bawah navbar; saat diklik, hanya seksi itu yang memenuhi layar (seksi berikutnya tidak mengintip).
 
 ### 7.1 Hero — `#beranda` ("Ringkasan")
-Latar putih `--surface`, border bawah hairline, tinggi `min-height: calc(100svh - 68px)`. Container `max-width: 1200px`; desktop `≥1024 px` memakai grid 2 kolom (`5fr` kiri teks / `7fr` kanan MapCard), tanpa border kiri merah, tanpa gradien latar, dan seluruh konten utama terlihat tanpa scroll di `1440×900`.
+Latar putih `--surface`, border bawah hairline, `min-height: calc(100svh - 69px)`; padding/margin vertikal memakai `clamp()` berbasis `vh` sehingga seluruh konten muat satu layar desktop (1440×900, 1366×768, 1280×720) tanpa terpotong. Container `max-width: 1200px`; desktop `≥1024 px` grid 2 kolom (`5fr` kiri teks / `7fr` kanan MapCard).
 - **Kolom kiri (rata kiri):**
-  - Eyebrow mono kecil + dot hijau berdenyut: `EARLY WARNING · PULAU JAWA · 119 KAB/KOTA` (fallback: `PRATINJAU DATA · …`; bila data tertinggal `isDataStale`: badge `DATA BELUM DIPERBARUI · <tanggal>`).
-  - Judul `<h1>`: `Tahu kualitas udara besok, sebelum keluar rumah.` (`clamp(2.25rem, 3.6vw, 3.35rem)`, minimum `2.25rem` di mobile, weight 700, line-height 1.08, tracking `-0.02em`, `text-wrap: balance`, tanpa aksen merah).
+  - Baris eyebrow: dot hijau berdenyut + `EARLY WARNING · PULAU JAWA · 119 KAB/KOTA` (fallback: `PRATINJAU DATA · …`), badge `Tertunda N hari` hanya bila data tertinggal >1 hari, dan satu keterangan `Data per <tanggal>`.
+  - Judul `<h1>`: `Tahu kualitas udara besok, sebelum keluar rumah.` (`clamp(2rem, min(4vw, 5.2vh), 3.25rem)`, weight 700, line-height 1.1, tracking `-0.02em`, `text-wrap: balance`).
   - Subteks: `Prediksi PM2.5 harian per kabupaten/kota, diperbarui setiap pukul 06:00 WIB, dibandingkan dengan ambang BMKG/ISPU.` (`--muted`, `max-width: 460px`).
-  - Tiga KPI card (`KpiCard`): angka `32–36 px` mono `tabular-nums`, label kecil di bawah angka, tombol tooltip `?` (`> 55,4 µg/m³ = Tidak Sehat`):
+  - **Cek wilayahmu (`LocationCheck`):** input `role="combobox"` autocomplete 119 kab/kota + tombol `Pakai lokasiku` (Geolocation API → wilayah terdekat via haversine); tombol X (`CloseIcon`) terpusat vertikal di dalam input; pesan ramah bila izin ditolak/tidak tersedia; kartu hasil berisi nilai µg/m³, chip kategori, anjuran `rekomendasi_h1`/`h2`, tautan `/dashboard?wilayah=<kode>`. Pilihan disimpan di `localStorage` (`airguard.hero.lokasi.v1`).
+  - Tiga KPI card (`KpiCard`): count-up saat masuk viewport (sekali; tanpa animasi bila reduced-motion), label kecil di bawah angka, tombol tooltip `?` (`> 55,4 µg/m³ = Tidak Sehat`):
     - `Rata-rata <horizon>` (µg/m³)
     - `Wilayah waspada <horizon>` (angka `--alert` bila `> 0`)
-    - `Wilayah dipantau` (`119`, disertai `Data per <tanggal>`)
-  - CTA tunggal: `Buka Dashboard` (solid teal, `/dashboard`) + tombol teks `Lihat cara kerja` (smooth-scroll ke `#cara-kerja`).
+    - `Wilayah dipantau` (`119`)
+  - CTA: `Buka Dashboard` (solid teal, `/dashboard`) + tautan teks `Lihat cara kerja` (smooth-scroll ke `#cara-kerja`).
   - Catatan (`12 px --faint`): `Estimasi model dari data Open-Meteo (grid ~40 km), bukan klaim medis.`
 - **Kolom kanan (`MapCard`):**
-  - Kartu radius `20 px`, border `1 px --line`, shadow halus, latar `--surface`. Header: judul horizon + tanggal mono + segmented control `.map-tabs` (`Aktual` | `Besok · H+1` | `Lusa · H+2`).
-  - Peta choropleth 119 kab/kota (`JavaMap mode="paper"`): kategori alert (`Tidak Sehat` ke atas) beropasitas kuat, `Baik`/`Sedang` beropasitas lebih lembut namun tetap berwarna; label provinsi di luar poligon; hover tooltip menampilkan nama kab/kota, nilai µg/m³, dan badge kategori; marker pulse pada wilayah tertinggi + callout `Tertinggi: <nama> <nilai> µg/m³`; transisi `fill 300ms ease` saat ganti horizon.
-  - Legend ringkas di bawah peta (3 kategori + jumlah sesuai horizon + `AMBANG 55,4 µg/m³`).
-  - Strip `TopRegions`: 3 baris kompak (nomor `01–03`, nama singkat, nilai, `CategoryChip`), ikut berubah sesuai horizon.
-- Data: `/api/overview`, `/api/ews?horizon=1`. Fallback: data pratinjau + label `PRATINJAU DATA`.
+  - Kartu radius `20 px`, border `1 px --line`, shadow halus, latar `--surface`, padding bawah `clamp(16px, 2.6vh, 22px)`.
+  - Header: eyebrow `Peta Risiko · <tanggal>` + judul horizon (`Aktual · Hari Ini` / `Besok · H+1` / `Lusa · H+2`) di kiri; **TimelineSlider** satu baris di kanan: tombol Play/Pause (autoplay 2 detik, nonaktif saat reduced-motion) + range 3 titik (`Aktual`/`H+1`/`H+2`) dengan label dan tanggal pendek di bawah tiap titik. Satu sumber kebenaran horizon + tanggal turunan (`useHeroState`, `addDaysIso`) dipakai bersama KPI, insight, peta, dan Top 3.
+  - **InsightLine:** `{n} dari 119 wilayah diprediksi Tidak Sehat besok, {naik/turun} {d} dari hari ini.` dengan ikon panah.
+  - Peta choropleth 119 kab/kota (`JavaMap mode="paper"`): `PaperKabLayer` memoized (119 path tidak re-render saat hover); hover menampilkan outline + tooltip (nama, µg/m³, kategori); klik poligon flyTo/zoom ke bbox wilayah (jump saat reduced-motion) dan menampilkan `RegionMiniCard` berisi nilai, chip kategori, anjuran, tautan `/dashboard?wilayah=<kode>`; pulse halus khusus kategori `Tidak Sehat` (nonaktif saat reduced-motion); outline tebal + garis penunjuk untuk wilayah tertinggi dengan callout `Tertinggi: <nama> <nilai> µg/m³`; transisi `fill 400ms ease` saat ganti horizon; kategori alert beropasitas kuat, `Baik`/`Sedang` lebih lembut.
+  - Legend di bawah peta: tombol kategori (`Baik` / `Sedang` / `Tidak Sehat`) dengan jumlah sesuai horizon; klik untuk menyorot satu kategori dan meredupkan lainnya (toggle), plus `AMBANG 55,4 µg/m³`.
+  - Strip `Top 3 wilayah (<horizon>)`: 3 baris kompak (nomor `01–03`, nama singkat, nilai, `CategoryChip`) yang berganti dengan animasi masuk saat horizon berubah.
+  - Tidak ada pemilih profil sensitif di hero (dihapus untuk mengurangi kepadatan).
+- Data: `/api/overview`, `/api/ews`. Fallback: data pratinjau + label `PRATINJAU DATA`.
 
 ### 7.2 Fitur — `#fitur`
 - Judul: `Satu platform, dari prediksi sampai tindakan.` + lead: `Setiap fitur menjawab pertanyaan berbeda: apa kondisi sekarang, apa yang mungkin terjadi besok, seberapa andal modelnya, dan harus berbuat apa.`
@@ -293,9 +297,9 @@ Latar putih `--surface`, border bawah hairline, tinggi `min-height: calc(100svh 
 | 03 | Proyeksi Musiman | `AKTIF` | `/dashboard#proyeksi` | Pola bulanan, kalender risiko, proyeksi 30 hari untuk perencanaan jangka menengah |
 | 04 | Evaluasi Model Terbuka | `AKTIF` | `/dashboard#evaluasi` | MAE, RMSE, R², skill vs persistence, confusion matrix, feature importance untuk dua horizon |
 | 05 | Notifikasi Telegram GPS | `AKTIF` | scroll `#telegram` | Bagikan lokasi, bot mencocokkan kab/kota terdekat dan mengirim laporan personal tiap pagi |
-| 06 | Asisten Tanya AirGuard | `RANCANGAN` | scroll `#telegram` | Chatbot hybrid: pertanyaan wilayah dari database, pertanyaan konsep dari dokumen dengan sitasi |
+| 06 | Asisten Tanya AirGuard | `AKTIF` (bila `VITE_CHAT_ENABLED=true`) | `/dashboard` | Chatbot hybrid: pertanyaan wilayah dari database, pertanyaan konsep dari dokumen dengan sitasi |
 
-- Tidak ada kartu yang menjual fitur belum ada tanpa label `RANCANGAN`.
+- Tidak ada kartu yang menjual fitur belum ada tanpa label `RANCANGAN` (kartu 06 mengikuti flag `CHAT_ENABLED`).
 
 ### 7.3 Dampak — `#sdg`
 - Latar putih, border atas-bawah hairline, judul tengah: `Tiga tujuan global, satu layar untuk Pulau Jawa.` eyebrow `Dampak yang bisa diukur`.
@@ -309,14 +313,14 @@ Latar putih `--surface`, border bawah hairline, tinggi `min-height: calc(100svh 
   2. `02` Fitur per Wilayah — lag 1/2/3/7/14 & rolling 3/7/14 per kab/kota tanpa data masa depan — tag `TANPA LEAKAGE`
   3. `03` 4 Model LightGBM — dua regressor (H+1, H+2) + dua classifier pendukung kategori — tag `REGRESI + KLASIFIKASI`
   4. `04` Alert Telegram — GPS dicocokkan ke kab/kota terdekat, ringkasan & peringatan dikirim — tag `AMBANG 55,4 µg/M³`
-- Catatan bawah (aksen kiri teal): kategori risiko memakai 5 ambang BMKG/ISPU yang dipetakan dari prediksi regresi; bukan diagnosis medis.
+- Catatan bawah (aksen kiri teal): kategori risiko memakai 3 tingkat ringkas hasil pemetaan dari 5 ambang BMKG/ISPU atas prediksi regresi; bukan diagnosis medis.
 
 ### 7.5 Notifikasi — `#telegram`
 Muatan harus muat dalam satu viewport (target tinggi total konten ≤ ±790 px di layar 900 px). Jika lebih, padatkan padding/ukuran mock sebelum menambah tinggi seksi.
 - **Kartu gelap Telegram** (`#0d2b2d`, radius 22 px, 2 kolom):
   - Kiri: eyebrow `Notifikasi Telegram · @airguard_jawa_ews_bot`, judul `Aktifkan notifikasi wilayah Anda.`, lead berisi `/start`, tombol `Mulai di Telegram` (`https://t.me/airguard_jawa_ews_bot`, target blank) + `Lihat dashboard`, daftar 3 langkah: `/start` buka menu & tombol lokasi · `GPS` cocok otomatis ke kab/kota terdekat · `/cek` cek ulang · `/berhenti` nonaktifkan.
   - Kanan mock chat: bubble user `Mengirim lokasi saya…`, bubble bot: `Lokasi tersimpan: <wilayah>` + `<provinsi> · notifikasi harian aktif`, 3 sel angka (Hari ini / Besok H+1 / Lusa H+2), em `rekomendasi_h1`.
-- **Kartu RAG (desain saja):** eyebrow `Rancangan · Asisten Tanya AirGuard`, judul `Tanya angka, atau tanya konsep.`, penjelasan hybrid, tag `Desain UI · belum aktif`, mock percakapan 2 putaran (lihat §8.6).
+- **Kartu RAG (aktif bila `VITE_CHAT_ENABLED=true`):** eyebrow `Aktif · Asisten Tanya AirGuard`, judul `Tanya angka, atau tanya konsep.`, penjelasan hybrid, tag `Aktif di dashboard`, mock percakapan 2 putaran (lihat §8.6).
 
 ### 7.6 Footer
 - 4 kolom: brand + `Peringatan dini kualitas udara untuk Pulau Jawa. Bukan klaim medis.` + `Pulau Jawa · 6 provinsi · 119 kabupaten/kota`; PLATFORM (link seksi + Dashboard); DATA (Open-Meteo, Grid CAMS ~40 km, Ambang BMKG/ISPU, 4 Model LightGBM); SDG 3/11/13.
@@ -395,31 +399,22 @@ Halaman `/dashboard` terpisah dari landing. Topbar sticky 68 px: brand (link ke 
 
 ### 8.7 Chatbot Hybrid RAG - Desain UI
 
-**Status:** aktif. Backend punya `POST /api/chat` (`backend/routers/chat.py`), dokumen terindeks di `rag_documents`, dan `VITE_CHAT_ENABLED=true` di `frontend/.env` menyalakan drawer. Kartu fitur 06 di landing berubah tag `AKTIF` + tautan `Buka di dashboard`; mock di seksi Notifikasi berlabel `Aktif di dashboard`.
+**Status:** aktif. Backend punya `POST /api/chat` (`backend/routers/chat.py`), dokumen terindeks di `rag_documents` (6 dokumen / 21 chunk), dan `VITE_CHAT_ENABLED=true` di `frontend/.env` menyalakan widget. Kartu fitur 06 di landing berubah tag `AKTIF` + tautan `Buka di dashboard`; kartu di seksi Notifikasi berlabel `Aktif di dashboard`.
 
-**A. Mock di landing (bagian dari seksi Notifikasi, wajib ada):**
-- Kartu putih 2 kolom: kiri eyebrow `Rancangan · Asisten Tanya AirGuard`, judul `Tanya angka, atau tanya konsep.`, lead:
-  `Hybrid chatbot: pertanyaan wilayah dijawab lewat query terparameterisasi ke database, pertanyaan konsep diambil dari dokumen resmi dengan sitasi. Angka selalu berasal dari database, bukan tebakan model bahasa.`
-  Tag `Desain UI · belum aktif`.
-- Kanan mock percakapan:
-  - Header: avatar spark + `AirGuard` + label `HYBRID RAG`.
-  - Putaran 1 — user: `Wilayah mana saja di Jawa Barat yang Tidak Sehat besok?`
-    Bot: badge rute `QUERY DATABASE · fact_prediksi_pm25`, jawaban `Ada 5 kabupaten/kota di Jawa Barat diprediksi Tidak Sehat besok (H+1). Tertinggi: Kabupaten Bekasi, Kabupaten Karawang, Kabupaten Bogor.` + chip `Bekasi · 71,2`, `Karawang · 68,4`, `Bogor · 62,8`.
-  - Putaran 2 — user: `Kenapa H+1 masih di atas 55,4?`
-    Bot: badge rute `RAG DOKUMEN · 2 sitasi`, jawaban `Pola musiman dan lag PM2.5 menjadi pendorong utama; ambang 55,4 masuk kategori Tidak Sehat menurut BMKG/ISPU.` + sitasi `[1] Metodologi Model · [2] Ambang BMKG/ISPU`.
-  - Baris input palsu: `Tanya wilayah atau konsep…` + tombol kirim bulat teal.
-- Semua elemen mock `aria-hidden="true"` dan tidak mengirim request.
+**A. Kartu di landing (bagian dari seksi Notifikasi):**
+- Kartu putih 2 kolom: kiri eyebrow `Aktif · Asisten Tanya AirGuard`, judul `Tanya angka, atau tanya konsep.`, lead hybrid, tag `Aktif di dashboard` (tag `RANCANGAN`/`tag--soon` hanya bila flag mati).
+- Kanan mock percakapan `aria-hidden="true"` 2 putaran (badge rute `QUERY DATABASE` / `RAG DOKUMEN` + sitasi, baris input palsu).
 
-**B. Drawer di dashboard (siapkan komponen, default tersembunyi):**
-- Flag `VITE_CHAT_ENABLED` (default `false`). Jika `false`, tombol chat tidak dirender. Jika `true`, render tombol mengambang kanan bawah + drawer lebar `min(380px, 100vw)` yang mendorong/menimpa kanan.
-- Header drawer: avatar spark, `Tanya AirGuard`, subjudul `Hybrid RAG · angka dari database`, tombol tutup.
+**B. Widget chat (`ChatWidget`) — landing dan dashboard:**
+- Flag `VITE_CHAT_ENABLED` (template di `frontend/.env.example`). Jika `false`, tombol chat tidak dirender. Jika `true`, render tombol bulat `Tanya AirGuard` kanan bawah + panel mengambang `right: 22px; bottom: 22px; width: min(400px, …); height: min(620px, …); border-radius: 20px`.
+- Header: avatar spark, `Tanya AirGuard`, subjudul `Hybrid RAG · angka dari database`, tombol tutup (`CloseIcon`).
 - Isi:
-  - Daftar pesan (user kanan teal, bot kiri putih border).
+  - Daftar pesan (user kanan teal, bot kiri teks polos di panel putih).
   - Tiap jawaban bot menampilkan badge rute: `QUERY DATABASE` (teal), `HYBRID`, atau `RAG DOKUMEN` (gelap) + daftar sitasi bernomor bila ada.
-  - Initial state: sapaan + 3 chip pertanyaan saran (contoh: `Wilayah mana yang Tidak Sehat besok?`, `Berapa PM2.5 di Kudus H+1?`, `Bagaimana ambang BMKG/ISPU?`).
-  - Loading: 3 titik/teks `Mengambil jawaban…`.
-  - Error (404/500/network): `Asisten belum aktif atau gagal menjawab. Coba lagi nanti.` tanpa memunculkan stack trace.
-- Kontrak API yang direncanakan (belum ada di backend; tandai jelas di kode sebagai proposed):
+  - Initial state: sapaan + 3 chip pertanyaan saran (`Wilayah mana yang Tidak Sehat besok?`, `Berapa PM2.5 di Kudus H+1?`, `Bagaimana ambang BMKG/ISPU?`).
+  - Loading: teks `Mengambil jawaban…`.
+  - Error (404/500/network): `Asisten belum aktif atau gagal menjawab. Coba lagi nanti.` tanpa stack trace.
+- Kontrak API (aktif):
   - `POST /api/chat` body `{ "message": string, "history"?: { "role": "user"|"assistant", "content": string }[] }`
   - Response `{ "answer": string, "mode": "database"|"dokumen"|"hybrid", "sitasi": { "judul": string, "sumber": string }[] }`
 - Aturan keamanan UX: angka PM2.5 wajib berasal dari database (jangan tampilkan angka karangan); jangan beri diagnosis medis; jika pertanyaan di luar cakupan, jawab singkat dan arahkan ke fitur yang ada; tombol kirim nonaktif saat input kosong atau request berjalan.
@@ -477,7 +472,7 @@ Aturan:
 | Tidak ada sudut musiman | Analisis harian saja | Tab Proyeksi: klimatologi bulanan, kalender risiko, proyeksi 30 hari |
 | Tidak ada narasi SDG | Tidak ada | Seksi Dampak SDG 3/11/13 dengan angka nyata |
 | Produk kompetitor (IQAir/Nafas/hotspot.id) fokus kota besar | Granularitas terbatas | 119 kab/kota Jawa, ambang BMKG, H+1/H+2, terbuka tanpa login |
-| Chatbot belum ada | — | Desain mock di landing; drawer RAG di dashboard setelah `LLM_API_KEY` tersedia |
+| Chatbot belum ada | — | Hybrid RAG aktif: `POST /api/chat` + `ChatWidget` di landing/dashboard (konteks SQL + dokumen pgvector + sitasi) |
 | Layer hotspot belum ada | Kontrak data hotspot ML belum siap | Tidak dijanjikan di UI; slot layer disiapkan untuk fase berikutnya |
 
 ---
@@ -539,38 +534,39 @@ Aturan: tidak boleh ada overflow horizontal (`documentElement.scrollWidth <= inn
 ## 15. Keputusan Terkunci
 
 1. **5 tab dashboard penuh:** Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah.
-2. **6 kartu fitur landing:** 5 `AKTIF`, 1 `RANCANGAN` (Asisten Tanya AirGuard).
+2. **6 kartu fitur landing:** semuanya `AKTIF` saat `VITE_CHAT_ENABLED=true`; kartu 06 berlabel `RANCANGAN` hanya bila flag mati.
 3. **Palet kategori tunggal (3 tingkat tampilan):** `#3aa873` (Baik), `#e8a52f` (Sedang), `#d24c3b` (Tidak Sehat) (6.2/3.2), dipakai konsisten di peta, chip, legenda, grafik. Backend tetap 5 ambang BMKG/ISPU; remap di frontend via `ringkasKategori`.
 4. **UX data tertunda:** pill status `DATA TERTUNDA · <tanggal>` + banner tipis di dashboard bila `tanggal_h1 < hari ini`.
 5. **Classifier 3 kelas** diselaraskan nanti ke ≤15,5 / ≤55,4; label `Tidak Sehat` dibaca sebagai `≥ Tidak Sehat`; UI memakai 3 tingkat yang sama.
 6. **Layer hotspot 2 tingkat** menunggu kontrak data ML; tidak masuk UI.
-7. **Drawer RAG** di dashboard default mati (`VITE_CHAT_ENABLED=false`); landing tetap menampilkan mock berlabel `RANCANGAN` / `Desain UI · belum aktif`.
+7. **Chatbot RAG** aktif via `VITE_CHAT_ENABLED=true` di `frontend/.env` (gitignored; template di `frontend/.env.example`). Tanpa flag, widget tidak dirender dan kartu 06 berlabel `RANCANGAN`.
+8. **Hero landing interaktif:** TimelineSlider (Aktual/H+1/H+2 + autoplay) + LocationCheck + InsightLine + legenda sorot + Top 3; tanpa pemilih profil sensitif.
 
 ---
 
 ## 16. Checklist Implementasi & Verifikasi
 
 **Fungsional**
-- [ ] `/` menampilkan landing 5 seksi (`#beranda`, `#fitur`, `#sdg`, `#cara-kerja`, `#telegram`) + footer.
-- [ ] Navbar sticky: klik tiap link smooth-scroll dan seksi mendarat di bawah navbar (desktop `top ≈ 68`, mobile `top ≈ 104`); link aktif ter-underline.
-- [ ] Tiap seksi landing minimal 1 viewport; seksi `#telegram` muat 1 layar di 1440×900.
-- [ ] Landing menampilkan 6 kartu fitur dengan status benar.
-- [ ] Hero menampilkan peta choropleth + switch Aktual/Besok/Lusa; legenda & Top 3 dari data.
-- [ ] Mock Telegram dan mock RAG tampil, tidak mengirim request, berlabel jelas.
-- [ ] `/dashboard` punya 5 tab dengan URL hash; reload tetap di tab yang sama.
-- [ ] Tab Peta: satelit tampil, horizon switch, drag/zoom/klik wilayah, panel detail, Top 5 toggle, tutup panel, tanpa mengganggu klik path.
-- [ ] Tab Analisis: 4 KPI, intisari, grafik tren, distribusi 3 tingkat, ranking provinsi, 5 naik tercepat.
-- [ ] Tab Proyeksi: filter provinsi, grafik aktual+proyeksi, klimatologi, kalender risiko, rekomendasi.
-- [ ] Tab Evaluasi: metrik H+1/H+2, confusion matrix, feature importance, galat provinsi, episode + riwayat.
-- [ ] Tab Semua Wilayah: cari, filter provinsi, sort horizon, ekspor CSV, aksi `Peta` membuka wilayah di tab Peta.
+- [x] `/` menampilkan landing 5 seksi (`#beranda`, `#fitur`, `#sdg`, `#cara-kerja`, `#telegram`) + footer.
+- [x] Navbar sticky: klik tiap link smooth-scroll dan seksi mendarat di bawah navbar (desktop `top ≈ 68`, mobile `top ≈ 104`); link aktif ter-underline.
+- [x] Tiap seksi landing minimal 1 viewport; seksi `#telegram` muat 1 layar di 1440×900.
+- [x] Landing menampilkan 6 kartu fitur dengan status benar.
+- [x] Hero menampilkan peta choropleth + timeline Aktual/H+1/H+2, cek wilayah, insight, legenda sorot, Top 3 dari data.
+- [x] Mock Telegram dan kartu RAG tampil; widget chat aktif hanya bila `VITE_CHAT_ENABLED=true`.
+- [x] `/dashboard` punya 5 tab dengan URL hash; reload tetap di tab yang sama.
+- [x] Tab Peta: satelit tampil, horizon switch, drag/zoom/klik wilayah, panel detail, Top 5 toggle, tutup panel, tanpa mengganggu klik path.
+- [x] Tab Analisis: 4 KPI, intisari, grafik tren, distribusi 3 tingkat, ranking provinsi, 5 naik tercepat.
+- [x] Tab Proyeksi: filter provinsi, grafik aktual+proyeksi, klimatologi, kalender risiko, rekomendasi.
+- [x] Tab Evaluasi: metrik H+1/H+2, confusion matrix, feature importance, galat provinsi, episode + riwayat.
+- [x] Tab Semua Wilayah: cari, filter provinsi, sort horizon, ekspor CSV, aksi `Peta` membuka wilayah di tab Peta.
 - [ ] Fallback landing (`Pratinjau data`) dan state error/loading dashboard berfungsi saat API dimatikan.
-- [ ] Tidak ada teks "hotspot" atau klaim medis di UI.
+- [x] Tidak ada teks "hotspot" atau klaim medis di UI.
 
 **Teknis**
-- [ ] `npx tsc --noEmit` lulus tanpa error.
-- [ ] `npx vite build` lulus.
-- [ ] Vite dev jalan di `http://127.0.0.1:5173`.
-- [ ] Verifikasi desktop 1440×900 dan mobile 390×844: tidak ada overflow horizontal (`scrollWidth <= innerWidth`).
+- [x] `npx tsc --noEmit` lulus tanpa error.
+- [x] `npx vite build` lulus.
+- [x] Vite dev jalan di `http://127.0.0.1:5173`.
+- [x] Verifikasi desktop 1440×900 dan mobile 390×844: tidak ada overflow horizontal (`scrollWidth <= innerWidth`).
 - [ ] Semua tombol/link/tab punya `:focus-visible` dan aria yang sesuai.
 - [ ] `prefers-reduced-motion` mematikan animasi/scroll halus.
-- [ ] `.env` tidak di-commit; `.gitignore` tetap mengabaikan `.env`.
+- [x] `.env` tidak di-commit; `.gitignore` mengabaikan `.env` dan sekarang melacak template `.env.example`.

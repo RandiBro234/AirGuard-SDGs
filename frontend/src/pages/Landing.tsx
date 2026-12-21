@@ -674,7 +674,7 @@ export const Landing: React.FC = () => {
           </div>
         </section>
 
-        {/* Seksi 5: Notifikasi Telegram + Rancangan RAG */}
+        {/* Seksi 5: Notifikasi Telegram + Asisten RAG */}
         <section id="telegram" className="landing-section landing-section--telegram">
           <div className="container telegram-stack">
             <div className="telegram-dark-card">
@@ -768,7 +768,7 @@ export const Landing: React.FC = () => {
                   database, pertanyaan konsep diambil dari dokumen resmi dengan sitasi. Angka
                   selalu berasal dari database, bukan tebakan model bahasa.
                 </p>
-                <span className="tag tag--soon">
+                <span className={`tag${CHAT_ENABLED ? '' : ' tag--soon'}`}>
                   {CHAT_ENABLED ? 'Aktif di dashboard' : 'Desain UI · belum aktif'}
                 </span>
               </div>

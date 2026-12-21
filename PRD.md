@@ -111,11 +111,11 @@ Menggunakan arsitektur Star Schema untuk memisahkan entitas deskriptif (*dimensi
 Stack terkunci: React 19 + TypeScript + Vite 6, CSS custom properties (tanpa Tailwind/UI kit), SVG peta & chart buatan sendiri. Dua halaman terpisah:
 
 - **Landing page (`/`)** — publik, 5 seksi full-viewport + footer, navbar sticky scroll dalam halaman (`Ringkasan`, `Fitur`, `Dampak`, `Cara Kerja`, `Notifikasi`), tombol `Buka Dashboard`.
-  - Hero: ringkasan kondisi + peta choropleth 119 kab/kota (Aktual/Besok/Lusa) + KPI H+1.
-  - **6 kartu fitur:** 5 `AKTIF` (Peringatan Dini H+1/H+2, Peta Risiko PM2.5, Proyeksi Musiman, Evaluasi Model Terbuka, Notifikasi Telegram GPS) + 1 `RANCANGAN` (Asisten Tanya AirGuard).
+  - Hero interaktif: peta choropleth 119 kab/kota dengan timeline Aktual/H+1/H+2 + autoplay, cek wilayah (autocomplete + geolokasi), KPI count-up, insight line, legenda sorot, Top 3, klik wilayah → kartu mini.
+  - **6 kartu fitur:** semuanya `AKTIF` (Peringatan Dini H+1/H+2, Peta Risiko PM2.5, Proyeksi Musiman, Evaluasi Model Terbuka, Notifikasi Telegram GPS, Asisten Tanya AirGuard); kartu 06 berlabel `RANCANGAN` hanya bila `VITE_CHAT_ENABLED` mati.
   - SDG 3/11/13 dengan angka nyata dari API.
   - Cara kerja 4 langkah (Open-Meteo → fitur per wilayah → 4 model LightGBM → alert Telegram).
-  - Notifikasi: kartu Telegram + mock desain chatbot Hybrid RAG (belum aktif, berlabel `RANCANGAN`).
+  - Notifikasi: kartu Telegram + kartu asisten Hybrid RAG aktif + `ChatWidget` mengambang (`VITE_CHAT_ENABLED=true`).
 - **Dashboard (`/dashboard`)** — 5 tab penuh dengan URL hash:
   1. **Peta** — peta satelit interaktif (`jawa-satelit-102.jpg` + 119 poligon), horizon Aktual/H+1/H+2, panel Top 5, panel detail wilayah, drag/zoom.
   2. **Analisis** - 4 KPI, intisari naratif, tren 30 hari, komposisi risiko 3 tingkat, ranking provinsi, 5 wilayah naik tercepat.
@@ -123,7 +123,7 @@ Stack terkunci: React 19 + TypeScript + Vite 6, CSS custom properties (tanpa Tai
   4. **Evaluasi Model** - metrik H+1/H+2 (MAE, RMSE, R², bias, skill vs persistence), confusion matrix 3 kategori (remap dari 5×5 API), feature importance, galat provinsi, episode polusi + riwayat.
   5. **Semua Wilayah** — tabel 119 baris, cari, filter provinsi, sort horizon, ekspor CSV, aksi buka wilayah di tab Peta.
 
-Aturan wajib: badge kejujuran data (`Data live` / `Pratinjau data` / `DATA TERTUNDA`), disclaimer `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`, tidak ada kata "hotspot", kategori 5 ambang BMKG/ISPU konsisten di peta/tabel/chip/grafik. Zona klaster K-Means dapat ditampilkan sebagai metadata wilayah, bukan lapisan utama.
+Aturan wajib: badge kejujuran data (`Data live` / `Pratinjau data` / `DATA TERTUNDA`), disclaimer `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`, tidak ada kata "hotspot", tampilan kategori 3 tingkat (remap dari 5 ambang BMKG/ISPU) konsisten di peta/tabel/chip/grafik. Zona klaster K-Means dapat ditampilkan sebagai metadata wilayah, bukan lapisan utama.
 
 ### 4.6 Chatbot / Hybrid RAG Assistant
 - **Status:** aktif (butuh `LLM_API_KEY` valid di `.env`; embedding lokal tanpa API key).
@@ -133,7 +133,7 @@ Aturan wajib: badge kejujuran data (`Data live` / `Pratinjau data` / `DATA TERTU
   - LLM OpenAI-compatible via `LLM_PROVIDER=kenari`, `LLM_BASE_URL=https://kenari.id/v1`, `LLM_CHAT_MODEL=deepseek-v4-1-flash-1214`, `LLM_API_KEY`. System prompt melarang angka di luar konteks dan diagnosis medis.
   - Embedding lokal: `EMBED_MODEL=intfloat/multilingual-e5-base` (sentence-transformers, 768 dimensi, prefix `query:`/`passage:`, `normalize_embeddings=True`).
   - Ingest: `python -m backend.rag_ingest` membaca `rag_docs/*.md`, chunk per heading `##`, embed, ganti isi `rag_documents` (6 dokumen -> 21 chunk).
-- **Frontend:** `VITE_CHAT_ENABLED=true` di `frontend/.env` mengaktifkan `ProposedChatDrawer` di dashboard (badge rute `QUERY DATABASE` / `RAG DOKUMEN` / `HYBRID` + sitasi); kartu fitur 06 di landing berubah tag `AKTIF` + tautan ke dashboard.
+- **Frontend:** `VITE_CHAT_ENABLED=true` di `frontend/.env` (template di `frontend/.env.example`) mengaktifkan `ChatWidget` mengambang di landing dan dashboard (badge rute `QUERY DATABASE` / `RAG DOKUMEN` / `HYBRID` + sitasi); kartu fitur 06 di landing berubah tag `AKTIF` + tautan ke dashboard.
 - **Self-check:** `python -m backend.test_chat_selfcheck`.
 - **Catatan:** router berbasis heuristik kata kunci, belum function-calling LLM; pertanyaan tanpa kata kunci data hanya masuk jalur dokumen.
 
@@ -146,7 +146,7 @@ Aturan wajib: badge kejujuran data (`Data live` / `Pratinjau data` / `DATA TERTU
 | **Fase 1: Infrastruktur & Database** | `docker-compose.yml` (Postgres + pgvector), skema Star Schema SQL/Alembic, skrip seed historis dari CSV. | Fondasi DB siap |
 | **Fase 2: Pipeline Data & Regresi ML** | Pelatihan ulang LightGBM Regressor H+1 & H+2 (+ evaluasi vs persistence), crawler inkremental polutan+cuaca, scheduler 06:00 WIB. | Data & prediksi H+1/H+2 terisi |
 | **Fase 3: Backend FastAPI & Telegram** | Endpoint REST (`/ews`, `/proyeksi`, `/analitik`, `/geojson`), integrasi Telegram Bot harian + alert `> 55,4 µg/m³`. | API & bot aktif |
-| **Fase 4: Frontend React.js** | Landing page + Dashboard 5 tab (Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah) sesuai `DESIGN_WEBSITE.md`, React 19 + TS + Vite 6 + CSS custom properties, mock RAG di landing. | Landing & dashboard jalan |
+| **Fase 4: Frontend React.js** | Landing page + Dashboard 5 tab (Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah) sesuai `DESIGN_WEBSITE.md`, React 19 + TS + Vite 6 + CSS custom properties, widget chat RAG bersama. | Landing & dashboard jalan |
 | **Fase 5: Hybrid Chatbot / RAG** | Indexing dokumen ke `pgvector`, tool query Postgres, endpoint `/chat`, komponen UI chat di React. | Asisten AI aktif |
 
 ---

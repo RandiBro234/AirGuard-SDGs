@@ -1,48 +1,68 @@
-# AirGuard SDGs — Sistem Prediksi dan Pemetaan Risiko Polusi Udara di Kota-Kota Indonesia
+# AirGuard SDGs
 
-Proyek ini dikembangkan untuk memenuhi tugas kelompok Minggu Ke-9 & 10[cite: 2] pada mata kuliah terkait Sustainable Development Goals (SDG's). Proyek ini berfokus pada **SDG 3 (Kehidupan Sehat dan Sejahtera)**, **SDG 11 (Kota dan Permukiman Berkelanjutan)**, dan **SDG 13 (Penanganan Perubahan Iklim)**[cite: 1].
+Sistem prediksi dan pemetaan risiko PM2.5 harian untuk 119 kabupaten/kota di Pulau Jawa (H+1 dan H+2), mendukung SDG 3 (Kesehatan), SDG 11 (Kota Berkelanjutan), dan SDG 13 (Aksi Iklim).
 
----
+- **Landing page (`/`)** — hero interaktif (peta choropleth, timeline Aktual/H+1/H+2, cek wilayah + geolokasi, KPI, insight, legend sorot, Top 3), fitur, dampak SDG, cara kerja, notifikasi Telegram, widget chat.
+- **Dashboard (`/dashboard`)** — 5 tab: Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah.
+- **Verifikasi alert (`/verifikasi-alert`)** — audit log pengiriman Telegram.
+- **Chatbot Hybrid RAG** — `POST /api/chat`: konteks angka dari SQL + dokumen `rag_docs/` via pgvector.
 
-## 📋 Deskripsi Proyek
-Menganalisis pola PM2.5, perubahan kualitas udara, dan hubungan polusi dengan kondisi cuaca[cite: 1]. Model machine learning bertugas memprediksi konsentrasi PM2.5 pada hari berikutnya, sedangkan dashboard interaktif menunjukkan wilayah dengan tingkat polusi tinggi, tren, dan prediksi risiko[cite: 1]. 
+Disclaimer: `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`
 
-**Nilai Proyek:** Kombinasi *machine learning*, analisis temporal, peta interaktif, dan informasi yang mudah dipahami masyarakat[cite: 1].
+## Stack
 
----
+React 19 + TypeScript + Vite 6 (CSS custom properties, tanpa UI kit) · FastAPI · PostgreSQL 16 + pgvector · LightGBM (regressor H+1/H+2 + classifier pendukung) · Telegram Bot · `sentence-transformers` (embedding lokal).
 
-## 👥 Pembagian Tugas & Jobdesk Tim
+## Menjalankan
 
-| No | Peran / Jobdesk | Anggota Tim | Rincian Tugas |
-| :--- | :--- | :--- | :--- |
-| **1** | Pengambilan Data, EDA, & Pra-pemrosesan (*Data Collection, EDA, Preprocessing*)[cite: 2] | Naufal, Randi | • Mengumpulkan dan mengekstrak dataset terkait kualitas udara dan cuaca.<br>• Melakukan *Exploratory Data Analysis* (EDA) untuk melihat pola data.<br>• Membersihkan dan mempersiapkan data (*preprocessing*) agar siap digunakan untuk tahap pemodelan. |
-| **2** | Pemodelan (*Modeling*)[cite: 2] | Chris, Amel | • Membangun dan melatih model *machine learning* untuk prediksi konsentrasi PM2.5 hari berikutnya.<br>• Melakukan evaluasi performa model serta *tuning* parameter untuk hasil yang optimal. |
-| **3** | Pembuatan Dashboard Interaktif (*Dashboard*)[cite: 2] | Zura | • Merancang dan membangun *dashboard* interaktif yang memuat visualisasi tren, peta wilayah polusi tinggi, dan prediksi risiko[cite: 1].<br>• Menyediakan tautan serta tangkapan layar (*screenshot*) *dashboard* untuk laporan[cite: 3]. |
+1. Salin `.env.example` → `.env`, isi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (opsional), `LLM_API_KEY` (untuk chat), dan `POSTGRES_PORT` bila bentrok.
+2. Database:
+   ```powershell
+   docker compose up -d db
+   ```
+   Skema (`db/schema.sql`) terpasang otomatis saat volume baru. Seed data historis: `python -m db.seed` (lihat `db/seed.py`).
+3. Backend (butuh Python 3.12+ dengan `backend/requirements.txt`):
+   ```powershell
+   python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+   ```
+   Ingest dokumen RAG setelah DB siap: `python -m backend.rag_ingest`.
+4. Frontend:
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Vite di `http://127.0.0.1:5173`, proxy `/api` → `http://127.0.0.1:8000`. `frontend/.env` (template di `frontend/.env.example`): `VITE_CHAT_ENABLED=true` menyalakan widget chat.
 
----
+Pipeline data + prediksi + broadcast Telegram berjalan otomatis tiap 06:00 WIB selama backend hidup (idempoten, catch-up bila backend baru hidup setelah 06:00).
 
-## 📚 Struktur & Isi Makalah (Sesuai Ketentuan)
+## Perintah penting
 
-Laporan makalah kelompok disusun dengan ketentuan format sebagai berikut:
-* **Format Pengetikan:** Kertas A4, font Times New Roman 12, spasi 1.5, dan rata kanan-kiri (*justify*)[cite: 4].
-* **Margin:** 3 - 2,5 - 2,5 - 2,5[cite: 4].
-* **Cover:** Didesain sebaik mungkin dengan menyertakan logo PENS[cite: 4].
-* **Panjang Halaman:** Minimal 12 halaman (tidak termasuk daftar isi, daftar gambar, dan sejenisnya)[cite: 4].
-* **Sitasi & Sumber:** Menggunakan gaya pengutipan yang konsisten (misal: APA / Harvard style) dengan minimal 10 sumber rujukan dari buku, jurnal, atau artikel ilmiah[cite: 4].
+| Tugas | Perintah |
+|---|---|
+| Ambil data mentah | `python src/data/ambil_data_airguard_baru.py` |
+| Training/evaluasi model | lihat `MODELING_DASHBOARD_GUIDE.md` |
+| Self-check backend | `python -m backend.test_chat_selfcheck`, `python -m backend.test_telegram_bot_selfcheck` |
+| Typecheck + build frontend | `cd frontend; npx tsc --noEmit; npx vite build` |
 
-### Sistematika Penulisan Makalah:
-1. **Pendahuluan**[cite: 3]
-2. **Tinjauan Pustaka**[cite: 3]
-3. **Implementasi SDG**[cite: 3]
-   * a. Penjelasan dataset[cite: 3]
-   * b. Analisis data[cite: 3]
-   * c. Tangkapan layar *dashboard* dan link *dashboard* interaktif[cite: 3]
-4. **Kesimpulan**[cite: 3]
-5. **Daftar Pustaka**[cite: 3]
+## Struktur
 
----
+- `frontend/src/pages/` — `Landing.tsx`, `Dashboard.tsx`, `AlertVerification.tsx`
+- `frontend/src/components/` — `JavaMap.tsx`, `ChatWidget.tsx`, `Marks.tsx`, `hero/`, `map/`
+- `frontend/src/hooks/` — `useLandingData.ts`, `useHeroState.ts`, `useMapSelection.ts`
+- `backend/` — `main.py`, `pipeline.py`, `telegram_bot.py`, `rag.py`, `rag_ingest.py`, `routers/`
+- `models/` — model LightGBM tersimpan
+- `db/` — `schema.sql`, `seed.py`
+- `rag_docs/` — dokumen sumber RAG
+- `data/`, `data_mentah/`, `data_gabungan/` — data mentah & turunan
 
-## 📅 Timeline Pengerjaan & Pengumpulan
-* **Minggu ke-9 & 10:** Pelaksanaan analisis, pengembangan model, pembuatan *dashboard*, dan penyusunan laporan makalah[cite: 2].
-* **Batas Pengumpulan:** Laporan dalam bentuk PDF dikumpulkan pada **Minggu ke-10** melalui folder kelompok masing-masing pada tautan penugasan[cite: 2].
-* **Presentasi:** Dimulai pada **Minggu ke-10**[cite: 2].
+## Dokumen
+
+- `PRD.md` — lingkup produk
+- `DESIGN_WEBSITE.md` — spesifikasi UI, token warna, kontrak data
+- `PROGRESS.md` — log milestone pengerjaan
+- `MODELING_DASHBOARD_GUIDE.md` — alur pemodelan & evaluasi
+
+## Tim
+
+Naufal, Randi (data & EDA) · Chris, Amel (pemodelan) · Zura (dashboard).

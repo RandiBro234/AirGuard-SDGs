@@ -259,3 +259,12 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Profil sensitif dihapus** dari hero: `ProfileChips.tsx` dihapus; `PROFILES`/`profile`/`profileDef`/`selectProfile` dihapus dari `useHeroState.ts`; props `profileLabel`/`profileAdvice` dihapus dari `LocationCheck.tsx`; prop `highlightThreshold` + outline kuning `#e8b923` dihapus dari `JavaMap.tsx` (`PaperKabLayer`). Saran wilayah kembali memakai `rekomendasi_h1`/`rekomendasi_h2`.
 - **Napas kartu peta:** padding bawah kartu `clamp(16px, 2.6vh, 22px)` (sebelumnya 10–18 px), jarak insight ke peta `clamp(8px, 1.4vh, 12px)`. Jarak Top 3 ke tepi bawah kartu kini 21–23 px (sebelumnya ~13 px).
 - **Hasil ukur headless:** 1440×900 kartu 231–737 px (hero 69–900), 1366×768 kartu 171–665 px (hero 69–768), 390×844 tanpa overflow (`scrollWidth=390`), 0 console error; timeline, autoplay, lokasi, mini card, legenda tetap berfungsi; `tsc --noEmit` + `vite build` lulus.
+
+### 31. Sinkronisasi Dokumen & Bersih-bersih (22 Des)
+- **DESIGN_WEBSITE.md:** §0.1/§0.2/§7.1/§7.2/§7.4/§7.5/§8.7/§10/§15/§16 diselaraskan dengan implementasi terkini — hero interaktif (TimelineSlider, LocationCheck, InsightLine, legenda sorot, tanpa profil), RAG aktif via `VITE_CHAT_ENABLED`, `ChatWidget` bersama di landing/dashboard, palet 3 tingkat, checklist §16 dicentang untuk butir yang sudah terverifikasi.
+- **PRD.md:** §4.5 hero & 6 kartu fitur, §4.6 komponen chat, catatan kategori 3 tingkat, fase 4 widget chat bersama.
+- **README.md:** ditulis ulang — ringkasan fitur, stack, cara jalankan (DB, backend, frontend, RAG ingest), perintah penting, struktur folder, dokumen, tim; menghapus artefak `[cite: ...]` dan mojibake dari dokumen lama.
+- **`styles.css`:** hapus aturan mati `.hero-horizon-tabs` (termasuk di media query mobile), `.hero-kpi-card__sub`, `.status-dot--preview`.
+- **`Landing.tsx`:** tag kartu RAG memakai `tag--soon` hanya saat `CHAT_ENABLED` mati; komentar seksi 5 dirapikan.
+- **`.gitignore`:** hapus `.env.example` dari daftar abaikan sehingga `.env.example` root dan `frontend/.env.example` ikut ter-commit sebagai template (`.env` asli tetap diabaikan).
+- **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; `python -m backend.test_telegram_bot_selfcheck` dan `python -m backend.test_chat_selfcheck` lulus.

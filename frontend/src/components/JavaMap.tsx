@@ -13,7 +13,7 @@ import {
   normalizeKode,
 } from '../hooks/useLandingData';
 import type { BasemapMode } from '../hooks/useMapSelection';
-import { CategoryChip } from './Marks';
+import { CategoryChip, MinusIcon, PlusIcon, ResetViewIcon } from './Marks';
 
 type Ring = number[][];
 
@@ -1205,7 +1205,7 @@ export const JavaMap: React.FC<JavaMapProps> = ({
             aria-label="Perbesar peta"
             onClick={() => zoomAt(0.75)}
           >
-            +
+            <PlusIcon size={16} />
           </button>
           <button
             type="button"
@@ -1213,7 +1213,7 @@ export const JavaMap: React.FC<JavaMapProps> = ({
             aria-label="Perkecil peta"
             onClick={() => zoomAt(1.33)}
           >
-            −
+            <MinusIcon size={16} />
           </button>
           {isModified && (
             <button
@@ -1223,7 +1223,7 @@ export const JavaMap: React.FC<JavaMapProps> = ({
               title="Reset posisi peta"
               onClick={resetView}
             >
-              ⟲
+              <ResetViewIcon size={16} />
             </button>
           )}
         </div>

@@ -13,7 +13,7 @@ import {
   getRowKategori,
   getRowValue,
 } from '../../hooks/useLandingData';
-import { CategoryChip } from '../Marks';
+import { CategoryChip, CloseIcon } from '../Marks';
 
 interface DetailPanelProps {
   row: EwsRow | null;
@@ -278,7 +278,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           aria-label="Tutup panel detail"
           onClick={onClose}
         >
-          ×
+          <CloseIcon size={14} />
         </button>
       </div>
 

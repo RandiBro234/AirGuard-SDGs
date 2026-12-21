@@ -662,6 +662,7 @@ a {
 .hero-kpi-tip-btn {
   width: 18px;
   height: 18px;
+  padding: 0;
   border-radius: 50%;
   border: 1px solid var(--line-strong);
   background: var(--surface-soft);
@@ -669,7 +670,7 @@ a {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1553,12 +1554,12 @@ a {
 .stale-banner__close {
   width: 22px;
   height: 22px;
+  padding: 0;
   border-radius: 50%;
   border: 1px solid currentColor;
   background: transparent;
   color: inherit;
-  font-size: 14px;
-  line-height: 1;
+  line-height: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1665,12 +1666,12 @@ a {
 .map-ctrl-btn {
   width: 38px;
   height: 38px;
+  padding: 0;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid var(--line);
   color: var(--ink);
-  font-size: 17px;
-  font-weight: 600;
+  line-height: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1774,12 +1775,12 @@ a {
   right: 8px;
   width: 20px;
   height: 20px;
+  padding: 0;
   border-radius: 50%;
   border: none;
   background: var(--line);
   color: var(--ink);
-  font-size: 13px;
-  line-height: 1;
+  line-height: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2083,17 +2084,24 @@ a {
 .map-detail__close {
   width: 28px;
   height: 28px;
+  padding: 0;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--surface-soft);
   color: var(--ink);
-  font-size: 16px;
-  line-height: 1;
+  line-height: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.map-detail__close svg,
+.stale-banner__close svg,
+.map-search-clear svg,
+.map-ctrl-btn svg {
+  display: block;
 }
 
 .map-detail__close:hover {

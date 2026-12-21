@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { formatTanggalPendek, getStaleDaysCount } from '../../hooks/useLandingData';
+import { CloseIcon } from '../Marks';
 
 interface DataStatusBannerProps {
   tanggalObservasi: string | null;
@@ -64,7 +65,7 @@ export const DataStatusBanner: React.FC<DataStatusBannerProps> = ({
             aria-label="Tutup peringatan data tertunda"
             onClick={handleDismiss}
           >
-            ×
+            <CloseIcon size={11} />
           </button>
         </div>
       </div>

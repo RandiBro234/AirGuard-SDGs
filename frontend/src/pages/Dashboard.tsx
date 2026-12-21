@@ -4,6 +4,7 @@ import { MapView } from '../components/map/MapView';
 import {
   AirGuardLogoMark,
   CategoryChip,
+  CloseIcon,
   DownloadIcon,
   SparkChatIcon,
 } from '../components/Marks';
@@ -177,7 +178,7 @@ const ProposedChatDrawer: React.FC = () => {
               aria-label="Tutup asisten"
               onClick={() => setOpen(false)}
             >
-              ×
+              <CloseIcon size={14} />
             </button>
           </div>
           <div className="chat-drawer__body">

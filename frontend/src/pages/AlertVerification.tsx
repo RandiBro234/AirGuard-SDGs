@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AirGuardLogoMark } from '../components/Marks';
+import { AirGuardLogoMark, CloseIcon } from '../components/Marks';
 import {
   EwsSummaryOut,
   fetchApi,
@@ -377,11 +377,11 @@ export const AlertVerification: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        className="btn btn--ghost btn--sm"
+                        className="map-detail__close"
                         onClick={() => setSelectedId(null)}
                         aria-label="Tutup detail notifikasi"
                       >
-                        ×
+                        <CloseIcon size={14} />
                       </button>
                     </div>
 

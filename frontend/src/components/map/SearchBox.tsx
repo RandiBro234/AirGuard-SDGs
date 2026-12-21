@@ -7,7 +7,7 @@ import {
   getRowValue,
   normalizeKode,
 } from '../../hooks/useLandingData';
-import { CategoryChip } from '../Marks';
+import { CategoryChip, CloseIcon } from '../Marks';
 
 interface SearchBoxProps {
   items: EwsRow[];
@@ -128,7 +128,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({
               setOpen(false);
             }}
           >
-            ×
+            <CloseIcon size={10} />
           </button>
         )}
       </div>

@@ -2,12 +2,29 @@
 
 Sistem prediksi dan pemetaan risiko PM2.5 harian untuk 119 kabupaten/kota di Pulau Jawa (H+1 dan H+2), mendukung SDG 3 (Kesehatan), SDG 11 (Kota Berkelanjutan), dan SDG 13 (Aksi Iklim).
 
-- **Landing page (`/`)** — hero interaktif (peta choropleth, timeline Aktual/H+1/H+2, cek wilayah + geolokasi, KPI, insight, legend sorot, Top 3), fitur, dampak SDG, cara kerja, notifikasi Telegram, widget chat.
-- **Dashboard (`/dashboard`)** — 5 tab: Peta, Analisis, Proyeksi, Evaluasi Model, Semua Wilayah.
-- **Verifikasi alert (`/verifikasi-alert`)** — audit log pengiriman Telegram.
-- **Chatbot Hybrid RAG** — `POST /api/chat`: konteks angka dari SQL + dokumen `rag_docs/` via pgvector.
-
 Disclaimer: `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`
+
+## Tampilan
+
+### Landing page
+![Landing page AirGuard SDGs](docs/screenshots/landing.png)
+
+### Dashboard — tab Peta
+![Dashboard AirGuard SDGs tab Peta](docs/screenshots/dashboard-peta.png)
+
+### Verifikasi alert Telegram
+![Halaman verifikasi alert Telegram](docs/screenshots/verifikasi-alert.png)
+
+### Mobile
+<img src="docs/screenshots/landing-mobile.png" alt="Landing page mobile" width="320">
+
+## Fitur
+
+- **Landing page (`/`)** — hero interaktif: peta choropleth 119 kab/kota, timeline Aktual/H+1/H+2 + autoplay, cek wilayah (autocomplete + geolokasi), KPI count-up, insight line, legenda sorot, Top 3, klik wilayah → kartu mini; fitur, dampak SDG, cara kerja, notifikasi Telegram.
+- **Dashboard (`/dashboard`)** — 5 tab: Peta (basemap satelit, horizon, panel detail, Top 5), Analisis, Proyeksi, Evaluasi Model, Semua Wilayah.
+- **Verifikasi alert (`/verifikasi-alert`)** — audit log pengiriman Telegram.
+- **Chatbot Hybrid RAG** — `POST /api/chat`: konteks angka dari SQL + dokumen `rag_docs/` via pgvector, dengan sitasi.
+- **Kategori risiko 3 tingkat di UI** — Baik / Sedang / Tidak Sehat (remap dari 5 ambang BMKG/ISPU di backend).
 
 ## Stack
 
@@ -55,6 +72,7 @@ Pipeline data + prediksi + broadcast Telegram berjalan otomatis tiap 06:00 WIB s
 - `db/` — `schema.sql`, `seed.py`
 - `rag_docs/` — dokumen sumber RAG
 - `data/`, `data_mentah/`, `data_gabungan/` — data mentah & turunan
+- `docs/screenshots/` — tangkapan layar aplikasi
 
 ## Dokumen
 

@@ -268,3 +268,8 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`Landing.tsx`:** tag kartu RAG memakai `tag--soon` hanya saat `CHAT_ENABLED` mati; komentar seksi 5 dirapikan.
 - **`.gitignore`:** hapus `.env.example` dari daftar abaikan sehingga `.env.example` root dan `frontend/.env.example` ikut ter-commit sebagai template (`.env` asli tetap diabaikan).
 - **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; `python -m backend.test_telegram_bot_selfcheck` dan `python -m backend.test_chat_selfcheck` lulus.
+
+### 32. Migrasi ke Repo Sendiri + Screenshot README (22 Des)
+- **Repo:** dibuat `RandiBro234/AirGuard-SDGs` (public). `origin` sekarang ke repo ini; repo lama dipindah jadi `upstream` (tidak diubah). Branch `exp/telegram-scheduler-idempotent` di-push utuh beserta riwayat commit-nya; `main` di repo baru dibuat dari branch ini (isi kode terkini, termasuk Dockerfile/compose RAG + `.dockerignore`).
+- **README.md:** tambah seksi Tampilan dengan 4 screenshot (`docs/screenshots/landing.png`, `dashboard-peta.png`, `verifikasi-alert.png`, `landing-mobile.png`) hasil render headless 1440x900 / 390x844 dari data live; rapikan daftar fitur & struktur folder.
+- **Dockerfile/compose:** `COPY rag_docs`, pre-cache model embedding, teruskan env LLM/EMBED, `.dockerignore` baru.

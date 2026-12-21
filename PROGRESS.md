@@ -232,3 +232,8 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`backend/test_chat_selfcheck.py` (baru):** assert routing data vs dokumen, filter provinsi, pencocokan wilayah, retrieval dokumen.
 - **Verifikasi:** `POST /api/chat` 5 pertanyaan uji -> mode `hybrid`/`dokumen` benar, angka Kudus `49,8` H+1 cocok dengan DB, daftar 15 wilayah H+1 > 55,4, pertanyaan di luar cakupan ditolak sopan; `python -m backend.test_chat_selfcheck` lulus; `npx tsc --noEmit` + `npx vite build` lulus; uvicorn restart, `/api/health` ok.
 - **Catatan:** `LLM_API_KEY` kenari asli sudah ada di `.env` (tidak di-commit); router masih heuristik kata kunci (belum function calling); `sentence-transformers` ditambah ke environment Python (belum di `requirements`).
+
+### 27. Chat Widget di Landing + Ikon Tombol Presisi (22 Des)
+- **`frontend/src/components/ChatWidget.tsx` (baru):** drawer `Tanya AirGuard` dipindah dari `Dashboard.tsx` jadi komponen bersama; dipakai di `/dashboard` dan landing (`Landing.tsx` render `{CHAT_ENABLED && <ChatWidget />}`).
+- **`frontend/src/components/Marks.tsx` + `styles.css` + halaman terkait:** ganti glyph teks (`×`, `+`, `−`, `⟲`) dengan SVG (`CloseIcon`, `PlusIcon`, `MinusIcon`, `ResetViewIcon`), `padding: 0`, `line-height: 0`, `svg { display: block }`; tombol tutup detail `/verifikasi-alert` diseragamkan ke `.map-detail__close`.
+- **Verifikasi:** audit headless semua tombol ikon `dx=0, dy=0`; landing FAB `Tanya AirGuard` muncul 1, drawer 380px, jawaban `/api/chat` tampil (`Kudus H+1 49,8 Sedang`), mobile 390 tanpa overflow (`sw=390`), dashboard tetap punya FAB, 0 console error; `npx tsc --noEmit` + `npx vite build` lulus.

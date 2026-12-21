@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { JavaMap } from '../components/JavaMap';
+import { ChatWidget } from '../components/ChatWidget';
 import {
   AirGuardLogoMark,
   ArrowRightIcon,
@@ -938,6 +939,7 @@ export const Landing: React.FC = () => {
           </div>
         </div>
       </footer>
+      {CHAT_ENABLED && <ChatWidget />}
     </div>
   );
 };

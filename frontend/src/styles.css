@@ -4104,11 +4104,21 @@ a {
   .map-search-input,
   .pill-input,
   .pill-select,
+  .chat-drawer__body {
+    min-height: 0;
+  }
   .chat-drawer__foot input {
     font-size: 16px;
   }
   .chat-drawer {
-    height: calc(100dvh - 16px);
+    /* top+bottom anchoring: aman terhadap safe-area & keyboard, tidak mungkin kepotong di atas */
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    top: max(8px, env(safe-area-inset-top));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    height: auto;
+    border-radius: 16px;
   }
 }
 

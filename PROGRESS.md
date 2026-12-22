@@ -350,3 +350,8 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 
 ### 43. Fix Rewrite SPA untuk cleanUrls (22 Des)
 - Rewrite ke /index.html tetap 404 karena cleanUrls: true membuang ekstensi .html dari rule; destination diganti /index (sesuai docs Vercel). Test /dashboard dan /verifikasi-alert setelah deploy.
+
+
+### 44. Fix Chat Drawer Kepotong Atas di HP (23 Des)
+- **Penyebab:** di mobile drawer pakai height calc(100dvh - 16px) + bottom max(8px, safe-area). Saat safe-area bawah > 8px (iPhone notch/home bar) top jadi negatif: vh - 34 - (vh - 16) = -18px, header drawer kepotong.
+- **Fix:** <=760px drawer di-anchor top+bottom+left+right (masing-masing max(8px, env(safe-area))), width/height auto; body min-height 0. Diuji 390x844, 360x640, 390x500 (keyboard): drawer selalu y=8, bottom <= vh, foot di dalam layar.

@@ -15,8 +15,10 @@ Disclaimer: `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`
 ### Verifikasi alert Telegram
 ![Halaman verifikasi alert Telegram](docs/screenshots/verifikasi-alert.png)
 
-### Mobile
-<img src="docs/screenshots/landing-mobile.png" alt="Landing page mobile" width="320">
+### Mobile (PWA Android/iOS)
+<img src="docs/screenshots/landing-mobile.png" alt="Landing page mobile" width="300"> <img src="docs/screenshots/dashboard-mobile.png" alt="Dashboard mobile" width="300">
+
+Aplikasi ini adalah **PWA installable**: buka di Chrome Android (menu → *Install app* / *Add to Home Screen*) atau Safari iOS (Share → *Add to Home Screen*). Butuh HTTPS atau `localhost`/`127.0.0.1`. Setelah terpasang, berjalan standalone tanpa address bar, punya ikon sendiri, cache shell untuk offline (data `/api/*` tetap selalu live, tidak pernah di-cache), dan mendukung safe-area notch via `viewport-fit=cover`.
 
 ## Fitur
 
@@ -61,6 +63,7 @@ Pipeline data + prediksi + broadcast Telegram berjalan otomatis tiap 06:00 WIB s
 | Training/evaluasi model | lihat `MODELING_DASHBOARD_GUIDE.md` |
 | Self-check backend | `python -m backend.test_chat_selfcheck`, `python -m backend.test_telegram_bot_selfcheck`, `python -m backend.test_pipeline_scheduler_selfcheck` |
 | Typecheck + build frontend | `cd frontend; npx tsc --noEmit; npx vite build` |
+| Preview build produksi (PWA aktif) | `cd frontend; npx vite preview --host 127.0.0.1 --port 4173` |
 
 ## Struktur
 

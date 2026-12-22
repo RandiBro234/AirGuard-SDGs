@@ -1,0 +1,32 @@
+{
+  "name": "AirGuard SDGs — Peringatan Dini PM2.5 Pulau Jawa",
+  "short_name": "AirGuard",
+  "description": "Prediksi dan peta risiko PM2.5 harian untuk 119 kabupaten/kota di Pulau Jawa (H+1 & H+2). Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#edf1ef",
+  "theme_color": "#0f5c5c",
+  "categories": ["weather", "health", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

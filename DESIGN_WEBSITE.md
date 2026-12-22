@@ -570,3 +570,11 @@ Aturan: tidak boleh ada overflow horizontal (`documentElement.scrollWidth <= inn
 - [x] Semua tombol/link/tab punya `:focus-visible` dan aria yang sesuai (Tab walk 41 elemen landing + 30 dashboard, 0 tanpa indikator; tab dashboard punya `role=tab`/`aria-selected`/`aria-controls`/`tabpanel` + navigasi panah/Home/End).
 - [x] `prefers-reduced-motion` mematikan animasi/scroll halus (autoplay hero mati, tombol Putar disabled, durasi animasi ~0, `scroll-behavior: auto`).
 - [x] `.env` tidak di-commit; `.gitignore` mengabaikan `.env` dan sekarang melacak template `.env.example`.
+
+
+## 17. Mobile & PWA (Android/iOS)
+
+- **Installable PWA:** `frontend/public/manifest.webmanifest` (`display: standalone`, ikon `icons/icon-192.png`, `icon-512.png`, `icon-512-maskable.png`) dan `apple-touch-icon.png`; meta iOS (`apple-mobile-web-app-*`) + `viewport-fit=cover`.
+- **Service worker (`frontend/public/sw.js`):** cache shell `/`, manifest, ikon; navigasi network-first fallback shell offline; aset statis cache-first; `/api/*` selalu network (tidak di-cache). Register hanya di build produksi.
+- **Safe area:** CSS `env(safe-area-inset-*)` di `.landing-nav`, `.dash-topbar`, `.chat-fab`, `.chat-drawer`, `.map-detail-drawer`; chat drawer mobile pakai `100dvh`.
+- **Alasan PWA (bukan Capacitor):** tanpa dependency baru, satu basis kode untuk Android + iOS, bisa di-install dari browser. Upgrade path: bungkus dengan Capacitor untuk APK/IPA bila perlu rilis store.

@@ -4019,3 +4019,37 @@ a {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Mobile / PWA standalone (safe area + dynamic viewport) ---------- */
+
+@supports (padding: env(safe-area-inset-top)) {
+  .landing-nav,
+  .dash-topbar {
+    padding-top: env(safe-area-inset-top);
+  }
+  .chat-fab {
+    right: max(22px, calc(env(safe-area-inset-right) + 12px));
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px));
+  }
+  .chat-drawer {
+    right: max(22px, calc(env(safe-area-inset-right) + 8px));
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
+  }
+  .map-detail-drawer {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 520px) {
+  .chat-drawer {
+    height: min(640px, calc(100dvh - 16px));
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .chat-fab {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px));
+  }
+  .hero-timeline__range {
+    touch-action: pan-y;
+  }
+}

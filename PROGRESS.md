@@ -310,3 +310,11 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`docker-compose.yml`:** backend sekarang punya `healthcheck` (`python -c` buka `http://127.0.0.1:8000/api/health`, interval 15s, timeout 10s, retries 5, start_period 30s).
 - **Warm-up embedding:** `backend/rag.py` tambah `warmup()` (load model + encode query dummy); `backend/main.py` lifespan menjalankan `_preload_rag_model()` di thread daemon `rag-warmup` saat startup supaya request chat pertama tidak cold-start dan boot API tidak tertahan.
 - **Verifikasi:** `docker compose build backend` + `up -d`; status container `healthy`; `POST /api/chat` pertama setelah restart selesai 48,7 dtk (mode `hybrid`); selfcheck backend lulus. README diperbarui.
+
+
+### 38. Versi Mobile Android/iOS via PWA (22 Des)
+- **Manifest:** `frontend/public/manifest.webmanifest` (`display: standalone`, `theme_color #0f5c5c`, `background_color #edf1ef`, ikon 192/512/512-maskable) + ikon PNG di `frontend/public/icons/` (192, 512, maskable, apple-touch 180) dibuat via PIL dari mark logo.
+- **Service worker:** `frontend/public/sw.js` — cache app shell (`/`, manifest, ikon), network-first untuk navigasi dengan fallback shell offline, cache-first untuk aset statis ter-hash; `/api/*` **tidak pernah di-cache** (data tetap live). Registrasi di `main.tsx` hanya saat `import.meta.env.PROD`.
+- **iOS/meta:** `viewport-fit=cover`, `theme-color`, `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `apple-mobile-web-app-title`, `apple-touch-icon`, `description`; CSS safe-area (`env(safe-area-inset-*)`) untuk navbar, topbar, chat fab/drawer, sheet peta; `100dvh` untuk drawer chat mobile.
+- **Verifikasi (preview produksi `4173`, emulasi 390x844 mobile):** manifest + ikon 200, SW aktif scope `/`, landing/dashboard/verifikasi tanpa overflow horizontal (`sw=iw=390`), offline reload memakai shell cache lalu menampilkan fallback `PRATINJAU DATA` (API live gagal), 0 console error. Screenshot mobile dashboard `docs/screenshots/dashboard-mobile.png` ditambah ke README.
+- **Catatan:** PWA installable di Android (Chrome) & iOS (Safari Add to Home Screen); butuh HTTPS/localhost. Bila nanti butuh APK/IPA native di Play Store/App Store, langkah berikutnya bungkus dengan Capacitor.

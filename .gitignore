@@ -10,3 +10,6 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 
+
+# Data besar (file lokal tetap ada; tidak ikut git)
+data/data_gabungan/airguard_preprocessed.csv

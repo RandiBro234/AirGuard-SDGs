@@ -275,3 +275,8 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Dockerfile/compose:** `COPY rag_docs`, pre-cache model embedding, teruskan env LLM/EMBED, `.dockerignore` baru.
 
 - **Verifikasi container (22 Des):** image `airguard-sdgs-backend:latest` di-run (`docker run` ke host DB `5435`): `/api/health` 200 `database: connected`, `/api/overview` 119 wilayah, `POST /api/chat` mode `dokumen` + 3 sitasi (embedding termuat dari cache build, tanpa download ulang). Catatan: request chat pertama di container bisa >90 dtk (cold load model + embedding query + LLM); tunggu respons, bukan timeout 90 dtk.
+
+### 33. Jalankan Backend via Docker di Port 8000 + Gitignore Data Besar (22 Des)
+- **Port:** uvicorn lokal di `127.0.0.1:8000` dihentikan, lalu `docker compose up -d backend` dijalankan; `airguard_backend` mendengarkan `0.0.0.0:8000->8000/tcp` dan terhubung ke `airguard_db` (`5435->5432`). Vite proxy `/api` tetap `127.0.0.1:8000`; `/api/health` dan `/api/overview` lewat proxy `5173` OK.
+- **Data besar:** `data/data_gabungan/airguard_preprocessed.csv` (60,6 MB) di-`git rm --cached` + masuk `.gitignore`; file tetap ada di disk lokal.
+- **README:** langkah menjalankan diperbarui (opsi Docker `docker compose up -d --build` vs backend lokal).

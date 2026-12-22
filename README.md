@@ -33,17 +33,17 @@ React 19 + TypeScript + Vite 6 (CSS custom properties, tanpa UI kit) · FastAPI 
 ## Menjalankan
 
 1. Salin `.env.example` → `.env`, isi `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (opsional), `LLM_API_KEY` (untuk chat), dan `POSTGRES_PORT` bila bentrok.
-2. Database:
+2. Database + backend:
    ```powershell
-   docker compose up -d db
+   docker compose up -d --build
    ```
-   Skema (`db/schema.sql`) terpasang otomatis saat volume baru. Seed data historis: `python -m db.seed` (lihat `db/seed.py`).
-3. Backend (butuh Python 3.12+ dengan `backend/requirements.txt`):
+   Skema (`db/schema.sql`) terpasang otomatis saat volume baru; seed data historis: `python -m db.seed` (lihat `db/seed.py`). Backend container mendengarkan di `127.0.0.1:8000` (hentikan uvicorn lokal dulu bila bentrok).
+   Alternatif tanpa container backend — jalankan DB saja (`docker compose up -d db`) lalu backend lokal (butuh Python 3.12+ dengan `backend/requirements.txt`):
    ```powershell
    python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
    ```
    Ingest dokumen RAG setelah DB siap: `python -m backend.rag_ingest`.
-4. Frontend:
+3. Frontend:
    ```powershell
    cd frontend
    npm install

@@ -341,3 +341,8 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`backend/bootstrap.py`:** auto-init DB baru (schema.sql bila belum ada + seed bila `dim_wilayah` kosong); dipanggil di thread background sebelum scheduler (lifespan tidak tahan bind port). Diuji di DB kosong lokal: seed 60,5 dtk (119 wilayah, 183.379 observasi, 70.210 prediksi), panggilan kedua 0,08 dtk no-op.
 - **`backend/rag.py`:** `EMBED_MODEL=""` menonaktifkan pencarian dokumen (warmup no-op, `search_documents` → []) supaya chat tetap jalan mode database.
 - **Verifikasi:** selfcheck backend lulus; `docker build` tanpa model (mode Render) sukses, tes RAG disabled ok.
+
+
+### 42. Deploy Vercel Pertama + Fix Rewrite SPA (22 Des)
+- Frontend live di https://airguard-sdgs.vercel.app/ (landing/manifest/sw/ikon 200).
+- Bug: /dashboard dan /verifikasi-alert 404 karena rewrite source pakai regex lookahead (tidak didukung path-to-regexp Vercel). Fix: source /(.*) ke /index.html (rewrite Vercel jalan setelah cek file statis, jadi aset tetap aman). Push memicu auto-deploy Vercel.

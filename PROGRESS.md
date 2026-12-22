@@ -346,3 +346,7 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 ### 42. Deploy Vercel Pertama + Fix Rewrite SPA (22 Des)
 - Frontend live di https://airguard-sdgs.vercel.app/ (landing/manifest/sw/ikon 200).
 - Bug: /dashboard dan /verifikasi-alert 404 karena rewrite source pakai regex lookahead (tidak didukung path-to-regexp Vercel). Fix: source /(.*) ke /index.html (rewrite Vercel jalan setelah cek file statis, jadi aset tetap aman). Push memicu auto-deploy Vercel.
+
+
+### 43. Fix Rewrite SPA untuk cleanUrls (22 Des)
+- Rewrite ke /index.html tetap 404 karena cleanUrls: true membuang ekstensi .html dari rule; destination diganti /index (sesuai docs Vercel). Test /dashboard dan /verifikasi-alert setelah deploy.

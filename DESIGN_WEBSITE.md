@@ -559,7 +559,7 @@ Aturan: tidak boleh ada overflow horizontal (`documentElement.scrollWidth <= inn
 - [x] Tab Proyeksi: filter provinsi, grafik aktual+proyeksi, klimatologi, kalender risiko, rekomendasi.
 - [x] Tab Evaluasi: metrik H+1/H+2, confusion matrix, feature importance, galat provinsi, episode + riwayat.
 - [x] Tab Semua Wilayah: cari, filter provinsi, sort horizon, ekspor CSV, aksi `Peta` membuka wilayah di tab Peta.
-- [ ] Fallback landing (`Pratinjau data`) dan state error/loading dashboard berfungsi saat API dimatikan.
+- [x] Fallback landing (`Pratinjau data`) dan state error/loading dashboard berfungsi saat API dimatikan (diverifikasi headless: blokir `/api/*`; landing `PRATINJAU DATA`, 5 tab dashboard menampilkan pesan gagal per kartu tanpa crash).
 - [x] Tidak ada teks "hotspot" atau klaim medis di UI.
 
 **Teknis**
@@ -567,6 +567,6 @@ Aturan: tidak boleh ada overflow horizontal (`documentElement.scrollWidth <= inn
 - [x] `npx vite build` lulus.
 - [x] Vite dev jalan di `http://127.0.0.1:5173`.
 - [x] Verifikasi desktop 1440×900 dan mobile 390×844: tidak ada overflow horizontal (`scrollWidth <= innerWidth`).
-- [ ] Semua tombol/link/tab punya `:focus-visible` dan aria yang sesuai.
-- [ ] `prefers-reduced-motion` mematikan animasi/scroll halus.
+- [x] Semua tombol/link/tab punya `:focus-visible` dan aria yang sesuai (Tab walk 41 elemen landing + 30 dashboard, 0 tanpa indikator; tab dashboard punya `role=tab`/`aria-selected`/`aria-controls`/`tabpanel` + navigasi panah/Home/End).
+- [x] `prefers-reduced-motion` mematikan animasi/scroll halus (autoplay hero mati, tombol Putar disabled, durasi animasi ~0, `scroll-behavior: auto`).
 - [x] `.env` tidak di-commit; `.gitignore` mengabaikan `.env` dan sekarang melacak template `.env.example`.

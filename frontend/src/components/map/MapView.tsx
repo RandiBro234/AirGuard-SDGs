@@ -78,7 +78,7 @@ export const MapView: React.FC<MapViewProps> = ({
   }, [distribusiSource, selection.horizon]);
 
   return (
-    <main className="map-workspace">
+    <main className="map-workspace" role="tabpanel" id="dash-panel-peta" aria-labelledby="dash-tab-peta">
       <div className="map-stage">
         {/* Single unified top toolbar (prevents stacked floating pills over the map) */}
         <div className="map-toolbar">

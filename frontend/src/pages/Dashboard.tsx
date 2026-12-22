@@ -364,13 +364,34 @@ export const Dashboard: React.FC = () => {
             </span>
           </a>
 
-          <div className="dash-tabs" role="tablist" aria-label="Tab dashboard AirGuard">
+          <div
+            className="dash-tabs"
+            role="tablist"
+            aria-label="Tab dashboard AirGuard"
+            onKeyDown={(e) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+              e.preventDefault();
+              const idx = TAB_LIST.findIndex((t) => t.id === activeTab);
+              const next =
+                e.key === 'Home'
+                  ? 0
+                  : e.key === 'End'
+                    ? TAB_LIST.length - 1
+                    : (idx + (e.key === 'ArrowRight' ? 1 : -1) + TAB_LIST.length) % TAB_LIST.length;
+              const tab = TAB_LIST[next];
+              switchTab(tab.id);
+              document.getElementById(`dash-tab-${tab.id}`)?.focus();
+            }}
+          >
             {TAB_LIST.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
+                id={`dash-tab-${tab.id}`}
+                aria-controls={`dash-panel-${tab.id}`}
                 aria-selected={activeTab === tab.id}
+                tabIndex={activeTab === tab.id ? 0 : -1}
                 className={`dash-tab${activeTab === tab.id ? ' is-active' : ''}`}
                 onClick={() => switchTab(tab.id)}
               >
@@ -431,7 +452,7 @@ export const Dashboard: React.FC = () => {
 
       {/* TAB 2: ANALISIS */}
       {activeTab === 'analisis' && (
-        <main className="dash-page">
+        <main className="dash-page" role="tabpanel" id="dash-panel-analisis" aria-labelledby="dash-tab-analisis">
           <div className="container">
             <div className="dash-header">
               <div>
@@ -692,7 +713,7 @@ export const Dashboard: React.FC = () => {
 
       {/* TAB 3: PROYEKSI */}
       {activeTab === 'proyeksi' && (
-        <main className="dash-page">
+        <main className="dash-page" role="tabpanel" id="dash-panel-proyeksi" aria-labelledby="dash-tab-proyeksi">
           <div className="container">
             <div className="dash-header">
               <div>
@@ -858,7 +879,7 @@ export const Dashboard: React.FC = () => {
 
       {/* TAB 4: EVALUASI MODEL */}
       {activeTab === 'evaluasi' && (
-        <main className="dash-page">
+        <main className="dash-page" role="tabpanel" id="dash-panel-evaluasi" aria-labelledby="dash-tab-evaluasi">
           <div className="container">
             <div className="dash-header">
               <div>
@@ -1228,7 +1249,7 @@ export const Dashboard: React.FC = () => {
 
       {/* TAB 5: SEMUA WILAYAH */}
       {activeTab === 'wilayah' && (
-        <main className="dash-page">
+        <main className="dash-page" role="tabpanel" id="dash-panel-wilayah" aria-labelledby="dash-tab-wilayah">
           <div className="container">
             <div className="dash-header">
               <div>

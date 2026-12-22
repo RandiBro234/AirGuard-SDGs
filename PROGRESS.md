@@ -280,3 +280,10 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Port:** uvicorn lokal di `127.0.0.1:8000` dihentikan, lalu `docker compose up -d backend` dijalankan; `airguard_backend` mendengarkan `0.0.0.0:8000->8000/tcp` dan terhubung ke `airguard_db` (`5435->5432`). Vite proxy `/api` tetap `127.0.0.1:8000`; `/api/health` dan `/api/overview` lewat proxy `5173` OK.
 - **Data besar:** `data/data_gabungan/airguard_preprocessed.csv` (60,6 MB) di-`git rm --cached` + masuk `.gitignore`; file tetap ada di disk lokal.
 - **README:** langkah menjalankan diperbarui (opsi Docker `docker compose up -d --build` vs backend lokal).
+
+
+### 34. Audit 3 Checklist Frontend + A11y Tab Dashboard (22 Des)
+- **API mati (headless, blokir `/api/*`):** landing masuk mode `PRATINJAU DATA · PULAU JAWA · 119 KAB/KOTA`, tanpa overflow, tanpa console error; dashboard 5 tab (`peta`, `analisis`, `proyeksi`, `evaluasi`, `wilayah`) menampilkan pesan gagal sesuai kartu (`Data wilayah/proyeksi/evaluasi model gagal dimuat.`), tidak blank, tanpa error.
+- **Focus-visible/aria (Tab keyboard CDP):** 41 elemen landing + 30 dashboard dikunjungi via `Tab`, semuanya `:focus-visible` dengan outline/box-shadow; ikon-only button punya `aria-label`; input punya label. Dashboard tablist dilengkapi `id`, `aria-controls`, `tabIndex` roving, `role="tabpanel"` + `aria-labelledby` di 5 panel, dan navigasi `ArrowLeft/ArrowRight/Home/End` (`Dashboard.tsx`, `MapView.tsx`).
+- **Reduced motion:** `Emulation.setEmulatedMedia(prefers-reduced-motion: reduce)` — horizon tidak berubah setelah 2,6 dtk (autoplay mati), tombol play `disabled`, durasi animasi ~0, `scroll-behavior: auto`.
+- **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; headless check errs 0. Checklist `DESIGN_WEBSITE.md` §16 semua `[x]`.

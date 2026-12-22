@@ -287,3 +287,13 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **Focus-visible/aria (Tab keyboard CDP):** 41 elemen landing + 30 dashboard dikunjungi via `Tab`, semuanya `:focus-visible` dengan outline/box-shadow; ikon-only button punya `aria-label`; input punya label. Dashboard tablist dilengkapi `id`, `aria-controls`, `tabIndex` roving, `role="tabpanel"` + `aria-labelledby` di 5 panel, dan navigasi `ArrowLeft/ArrowRight/Home/End` (`Dashboard.tsx`, `MapView.tsx`).
 - **Reduced motion:** `Emulation.setEmulatedMedia(prefers-reduced-motion: reduce)` — horizon tidak berubah setelah 2,6 dtk (autoplay mati), tombol play `disabled`, durasi animasi ~0, `scroll-behavior: auto`.
 - **Verifikasi:** `npx tsc --noEmit` + `npx vite build` lulus; headless check errs 0. Checklist `DESIGN_WEBSITE.md` §16 semua `[x]`.
+
+
+### 35. Test Pipeline, Scheduler Idempoten & Handler Telegram (22 Des)
+- **`backend/test_pipeline_scheduler_selfcheck.py`** (baru, tanpa DB/jaringan, stub koneksi + `_send_message`):
+  - pipeline murni: ambang `kategori_bmkg` (5 kelas), `musim_dari_bulan`, `haversine_km`, `_hourly_to_daily` (mean + sum precipitation), `_ensure_dim_waktu` (dedup, urut, weekend/musim).
+  - scheduler: `_scheduler_due` (sebelum 06:00 WIB tidak jalan, sudah jalan hari ini tidak jalan, retry >=30 menit, hari berikutnya jalan lagi) + `_already_broadcast_today`.
+  - broadcast: skip bila log hari ini `sukses` (tanpa kirim/insert), kirim ke subscriber + admin + `ON CONFLICT (waktu_id, tipe_pesan) DO UPDATE`, gagal sebagian tetap `sukses` + error tercatat, semua gagal -> `gagal`.
+  - handler update: tanpa chat diabaikan, `/start` (keyboard `request_location`), kirim lokasi (upsert subscriber + laporan), `/cek` belum terdaftar vs terdaftar, `/berhenti`, `/help`.
+- **`backend/main.py`:** logika jadwal diekstrak ke `_scheduler_due(now, last_run_date, last_attempt)` agar bisa diuji tanpa menunggu jam 06:00; perilaku loop tidak berubah.
+- **Verifikasi:** ketiga selfcheck (`test_chat_selfcheck`, `test_telegram_bot_selfcheck`, `test_pipeline_scheduler_selfcheck`) lulus; `airguard_backend` di-restart dan `/api/health` OK.

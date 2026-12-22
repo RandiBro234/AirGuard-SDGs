@@ -33,22 +33,31 @@ def _already_broadcast_today(today: date) -> bool:
         return cur.fetchone() is not None
 
 
+def _scheduler_due(
+    now: datetime,
+    last_run_date: date | None,
+    last_attempt: datetime | None,
+    retry_seconds: int = 1800,
+) -> bool:
+    if now.hour < 6 or last_run_date == now.date():
+        return False
+    return last_attempt is None or (now - last_attempt).total_seconds() >= retry_seconds
+
+
 def _daily_scheduler_loop(stop_event: threading.Event):
     last_run_date: date | None = None
     last_attempt: datetime | None = None
     while not stop_event.is_set():
         now = datetime.now(WIB)
-        if now.hour >= 6 and last_run_date != now.date():
-            due = last_attempt is None or (now - last_attempt).total_seconds() >= 1800
-            if due:
-                last_attempt = now
-                try:
-                    if not _already_broadcast_today(now.date()):
-                        run_daily_pipeline()
-                        broadcast_daily_notifications()
-                    last_run_date = now.date()
-                except Exception as exc:
-                    print(f"[scheduler] pipeline error: {exc}")
+        if _scheduler_due(now, last_run_date, last_attempt):
+            last_attempt = now
+            try:
+                if not _already_broadcast_today(now.date()):
+                    run_daily_pipeline()
+                    broadcast_daily_notifications()
+                last_run_date = now.date()
+            except Exception as exc:
+                print(f"[scheduler] pipeline error: {exc}")
         stop_event.wait(30)
 
 

@@ -59,7 +59,7 @@ Pipeline data + prediksi + broadcast Telegram berjalan otomatis tiap 06:00 WIB s
 |---|---|
 | Ambil data mentah | `python src/data/ambil_data_airguard_baru.py` |
 | Training/evaluasi model | lihat `MODELING_DASHBOARD_GUIDE.md` |
-| Self-check backend | `python -m backend.test_chat_selfcheck`, `python -m backend.test_telegram_bot_selfcheck` |
+| Self-check backend | `python -m backend.test_chat_selfcheck`, `python -m backend.test_telegram_bot_selfcheck`, `python -m backend.test_pipeline_scheduler_selfcheck` |
 | Typecheck + build frontend | `cd frontend; npx tsc --noEmit; npx vite build` |
 
 ## Struktur

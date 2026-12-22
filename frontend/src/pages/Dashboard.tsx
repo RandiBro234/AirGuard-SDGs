@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DataStatusBanner } from '../components/map/DataStatusBanner';
 import { ChatWidget } from '../components/ChatWidget';
+import { InstallButton } from '../components/InstallButton';
 import { MapView } from '../components/map/MapView';
 import {
   AirGuardLogoMark,
@@ -354,7 +355,7 @@ export const Dashboard: React.FC = () => {
       {/* Topbar */}
       <header className="dash-topbar">
         <div className="container-wide dash-topbar__inner">
-          <a href="/" className="brand">
+          <a href="/" className="brand" aria-label="AirGuard SDGs — Beranda">
             <span className="brand__mark">
               <AirGuardLogoMark size={18} />
             </span>
@@ -413,6 +414,7 @@ export const Dashboard: React.FC = () => {
                 </span>
               </div>
             )}
+            <InstallButton />
             <a
               href="/verifikasi-alert"
               className="btn btn--ghost btn--sm"

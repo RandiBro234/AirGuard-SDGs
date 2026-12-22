@@ -18,7 +18,7 @@ Disclaimer: `Data PM2.5: Open-Meteo · Kategori: BMKG/ISPU. Bukan klaim medis.`
 ### Mobile (PWA Android/iOS)
 <img src="docs/screenshots/landing-mobile.png" alt="Landing page mobile" width="300"> <img src="docs/screenshots/dashboard-mobile.png" alt="Dashboard mobile" width="300">
 
-Aplikasi ini adalah **PWA installable**: buka di Chrome Android (menu → *Install app* / *Add to Home Screen*) atau Safari iOS (Share → *Add to Home Screen*). Butuh HTTPS atau `localhost`/`127.0.0.1`. Setelah terpasang, berjalan standalone tanpa address bar, punya ikon sendiri, cache shell untuk offline (data `/api/*` tetap selalu live, tidak pernah di-cache), dan mendukung safe-area notch via `viewport-fit=cover`.
+Aplikasi ini adalah **PWA installable**: buka di Chrome Android (menu → *Install app* / *Add to Home Screen*) atau Safari iOS (Share → *Add to Home Screen*). Butuh HTTPS atau `localhost`/`127.0.0.1`. Setelah terpasang, berjalan standalone tanpa address bar, punya ikon sendiri, cache shell untuk offline (data `/api/*` tetap selalu live, tidak pernah di-cache), dan mendukung safe-area notch via `viewport-fit=cover`. Saat browser mendukung (`beforeinstallprompt`), tombol **Install App** muncul di navbar landing/dashboard.
 
 ## Fitur
 

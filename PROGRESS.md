@@ -318,3 +318,11 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **iOS/meta:** `viewport-fit=cover`, `theme-color`, `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `apple-mobile-web-app-title`, `apple-touch-icon`, `description`; CSS safe-area (`env(safe-area-inset-*)`) untuk navbar, topbar, chat fab/drawer, sheet peta; `100dvh` untuk drawer chat mobile.
 - **Verifikasi (preview produksi `4173`, emulasi 390x844 mobile):** manifest + ikon 200, SW aktif scope `/`, landing/dashboard/verifikasi tanpa overflow horizontal (`sw=iw=390`), offline reload memakai shell cache lalu menampilkan fallback `PRATINJAU DATA` (API live gagal), 0 console error. Screenshot mobile dashboard `docs/screenshots/dashboard-mobile.png` ditambah ke README.
 - **Catatan:** PWA installable di Android (Chrome) & iOS (Safari Add to Home Screen); butuh HTTPS/localhost. Bila nanti butuh APK/IPA native di Play Store/App Store, langkah berikutnya bungkus dengan Capacitor.
+
+
+### 39. Poles PWA Mobile (22 Des)
+- **Tombol Install App:** `frontend/src/components/InstallButton.tsx` (listen `beforeinstallprompt`, tampil di nav landing + topbar dashboard, hilang setelah `appinstalled`).
+- **Target sentuh (pointer: coarse):** perbesar `hero-kpi-tip-btn` (32px), `hero-timeline__play` (36px), slider range/thumb (28/22px), tick timeline, legend, `map-tabs__btn`, `map-legend-btn`, `map-detail__close` (38px), `map-search-clear`, `alert-filter__btn`, `alert-linkbtn`, `btn--sm`, link nav/footer.
+- **Topbar dashboard mobile:** brand jadi mark saja (tanpa teks, `aria-label` tetap ada), tombol kanan satu baris (294px) + status-pill live disembunyikan di mobile (error `API TERPUTUS` tetap tampil), tab baris sendiri di bawah; tinggi topbar turun 189px → 146px. Matikan `brand__sub` di mobile.
+- **iOS Safari:** input diberi `font-size: 16px` di mobile agar tidak auto-zoom saat fokus; chat drawer pakai `calc(100dvh - 16px)`; tabel `-webkit-overflow-scrolling: touch`.
+- **Verifikasi (preview produksi 4173, emulasi 390x844 sentuh):** tidak ada elemen overflow horizontal di landing/dashboard/verifikasi; tap peta buka drawer detail (Pamekasan) & tombol tutup 38x38 jalan; chat drawer 360x828 bottom 836 ≤ 844; tombol Install App muncul; offline shell tetap jalan; 0 console error.

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { JavaMap } from '../components/JavaMap';
 import { ChatWidget } from '../components/ChatWidget';
+import { InstallButton } from '../components/InstallButton';
 import { KpiCard } from '../components/hero/KpiCard';
 import { LocationCheck } from '../components/hero/LocationCheck';
 import { TimelineSlider } from '../components/hero/TimelineSlider';
@@ -164,6 +165,7 @@ export const Landing: React.FC = () => {
           </nav>
 
           <div className="landing-nav__cta">
+            <InstallButton />
             <a href="/dashboard" className="btn btn--solid btn--sm">
               Buka Dashboard
             </a>

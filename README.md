@@ -77,6 +77,20 @@ Pipeline data + prediksi + broadcast Telegram berjalan otomatis tiap 06:00 WIB s
 - `data/`, `data_mentah/`, `data_gabungan/` — data mentah & turunan
 - `docs/screenshots/` — tangkapan layar aplikasi
 
+## Deploy Frontend ke Vercel
+
+Repo sudah berisi `vercel.json` + `.vercelignore` (root repo, tidak perlu set Root Directory manual).
+
+1. Vercel → **Add New → Project** → import repo `RandiBro234/AirGuard-SDGs`.
+2. Framework terdeteksi Vite (install/build/output diatur `vercel.json`: build `frontend`, output `frontend/dist`).
+3. Tambah **Environment Variables** di Vercel:
+   - `VITE_API_URL` = URL backend FastAPI produksi (mis. `https://api.airguard-xxxx.up.railway.app`, tanpa slash akhir)
+   - `VITE_CHAT_ENABLED` = `true` (opsional; matikan bila backend belum siap)
+4. Deploy → dapat `https://<project>.vercel.app`. Rewrite SPA sudah diatur (`/dashboard`, `/verifikasi-alert` → `index.html`), `sw.js` no-cache, `manifest.webmanifest` MIME benar.
+5. Di backend, set `ALLOWED_ORIGINS=https://<project>.vercel.app` (pisahkan koma bila ada domain lain/preview), lalu restart backend. Tanpa ini browser kena CORS error.
+
+Backend (FastAPI + PostgreSQL/pgvector) tidak bisa di Vercel serverless; jalankan di VPS/Railway/Fly.io dengan Docker Compose yang sama.
+
 ## Dokumen
 
 - `PRD.md` — lingkup produk

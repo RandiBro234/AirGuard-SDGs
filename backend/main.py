@@ -70,10 +70,28 @@ def _preload_rag_model() -> None:
         print(f"[warmup] model embedding gagal dimuat: {exc}")
 
 
+def _bootstrap_db() -> None:
+    try:
+        from backend.bootstrap import ensure_db_ready
+
+        ensure_db_ready()
+    except Exception as exc:
+        print(f"[bootstrap] gagal inisialisasi DB: {exc}")
+
+
+def _bootstrap_then_scheduler(stop_event: threading.Event) -> None:
+    # Dijalankan di background: port HTTP harus bind cepat (Render scan 5 dtk),
+    # seed DB baru (~1 menit) tidak boleh menahan uvicorn listen.
+    _bootstrap_db()
+    _daily_scheduler_loop(stop_event)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     stop_event = threading.Event()
-    sched = threading.Thread(target=_daily_scheduler_loop, args=(stop_event,), daemon=True)
+    sched = threading.Thread(
+        target=_bootstrap_then_scheduler, args=(stop_event,), name="boot-sched", daemon=True
+    )
     sched.start()
     threading.Thread(target=_preload_rag_model, name="rag-warmup", daemon=True).start()
     tg_stop = start_telegram_polling()

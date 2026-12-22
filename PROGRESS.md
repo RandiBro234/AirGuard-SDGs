@@ -333,3 +333,11 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`.vercelignore`**: buang backend/data/models/notebooks/db/docs/rag_docs/scripts/csv/ipynb dari upload build; `.env` tetap tidak ikut.
 - **Frontend:** `frontend/.env.example` tambah `VITE_API_URL` (sudah dibaca `API_BASE` di `useLandingData.ts`; kosong = proxy Vite dev).
 - **Backend CORS dinamis:** `ALLOWED_ORIGINS` env (default localhost dev) di `backend/main.py`; docs di `.env.example` + README bagian deploy.
+
+
+### 41. Konfigurasi Deploy Backend ke Render (22 Des)
+- **`render.yaml`:** blueprint web service Docker `airguard-api` (plan free, region singapore, healthcheck `/api/health`) + Postgres 16 free `airguard-db` (pgvector didukung) dengan `DATABASE_URL` dari database, env wajib `sync: false` (ALLOWED_ORIGINS, LLM_API_KEY, Telegram), `EMBED_MODEL=""` (RAG nonaktif di RAM 512 MB), `TZ=Asia/Jakarta`.
+- **Dockerfile:** `PORT` env dihormati (`--port ${PORT:-8000}`, Render inject 10000), pre-cache model embedding jadi opsional (ARG default kosong; Docker Compose tetap kirim model), salin `db/` + 2 CSV seed (`airguard_harian_kualitas_udara_jawa.csv`, `clustering_wilayah.csv`) ke image; `.dockerignore` izinkan 2 CSV itu.
+- **`backend/bootstrap.py`:** auto-init DB baru (schema.sql bila belum ada + seed bila `dim_wilayah` kosong); dipanggil di thread background sebelum scheduler (lifespan tidak tahan bind port). Diuji di DB kosong lokal: seed 60,5 dtk (119 wilayah, 183.379 observasi, 70.210 prediksi), panggilan kedua 0,08 dtk no-op.
+- **`backend/rag.py`:** `EMBED_MODEL=""` menonaktifkan pencarian dokumen (warmup no-op, `search_documents` → []) supaya chat tetap jalan mode database.
+- **Verifikasi:** selfcheck backend lulus; `docker build` tanpa model (mode Render) sukses, tes RAG disabled ok.

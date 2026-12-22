@@ -91,6 +91,24 @@ Repo sudah berisi `vercel.json` + `.vercelignore` (root repo, tidak perlu set Ro
 
 Backend (FastAPI + PostgreSQL/pgvector) tidak bisa di Vercel serverless; jalankan di VPS/Railway/Fly.io dengan Docker Compose yang sama.
 
+## Deploy Backend ke Render
+
+Repo sudah berisi `render.yaml` (Blueprint): 1 web service Docker (`airguard-api`) + 1 PostgreSQL 16 free (`airguard-db`, pgvector didukung).
+
+1. Render → **New → Blueprint** → pilih repo `RandiBro234/AirGuard-SDGs` → Apply.
+2. Isi env var yang diminta (`sync: false`):
+   - `ALLOWED_ORIGINS` = `https://<project>.vercel.app` (boleh lebih dari satu, pisahkan koma)
+   - `LLM_API_KEY` (opsional, untuk chat)
+   - `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (opsional; jangan dipakai bersamaan dengan backend lokal yang polling bot yang sama)
+3. Tunggu deploy. URL service: `https://airguard-api-xxxx.onrender.com`. Cek `https://airguard-api-xxxx.onrender.com/api/health` → `{"status":"ok","database":"connected"}`.
+4. **DB kosong otomatis diisi saat startup pertama** (`backend/bootstrap.py`): schema dibuat kalau belum ada, lalu seed 119 wilayah + observasi + prediksi (~1 menit, jalan di thread background supaya port tetap cepat bind). Redeploy berikutnya tidak seed ulang.
+5. Salin URL Render ke `VITE_API_URL` di Vercel, lalu redeploy frontend.
+
+Catatan paket free Render:
+- Web service tidur setelah 15 menit tanpa trafik → scheduler pipeline 06:00 WIB tidak jalan saat tidur. Untuk demo, panggil `/api/health` berkala dari cron eksternal (mis. cron-job.org tiap 10 menit) atau pakai instance berbayar.
+- `EMBED_MODEL` dikosongkan di `render.yaml` karena RAM 512 MB tidak muat model e5-base (~1 GB). Chat tetap jalan mode database dari DB; isi `EMBED_MODEL` + upgrade plan bila mau RAG dokumen.
+- PostgreSQL free Render kedaluwarsa setelah 30 hari (data terhapus); backup/upgrade sebelum itu.
+
 ## Dokumen
 
 - `PRD.md` — lingkup produk

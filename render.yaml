@@ -1,0 +1,42 @@
+databases:
+  - name: airguard-db
+    databaseName: airguard
+    user: airguard
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: airguard-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: airguard-db
+          property: connectionString
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: LLM_PROVIDER
+        value: kenari
+      - key: LLM_BASE_URL
+        value: https://kenari.id/v1
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_CHAT_MODEL
+        value: deepseek-v4-1-flash-1214
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      # Free plan 512 MB: model embedding lokal (~1 GB RAM) tidak muat -> RAG nonaktif dulu.
+      # Upgrade plan atau isi EMBED_MODEL=intfloat/multilingual-e5-base (butuh build arg).
+      - key: EMBED_MODEL
+        value: ""
+      - key: TZ
+        value: Asia/Jakarta

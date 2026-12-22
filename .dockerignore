@@ -6,5 +6,7 @@ frontend
 notebooks
 docs
 data/data_mentah
-data/data_gabungan
+data/data_gabungan/*
+!data/data_gabungan/airguard_harian_kualitas_udara_jawa.csv
+!data/data_gabungan/clustering_wilayah.csv
 .env

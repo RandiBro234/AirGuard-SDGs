@@ -5,7 +5,8 @@ from functools import lru_cache
 
 from backend.db import get_conn
 
-EMBED_MODEL = os.getenv("EMBED_MODEL", "intfloat/multilingual-e5-base")
+# Kosongkan EMBED_MODEL untuk menonaktifkan RAG (mode chat tetap jalan dari database).
+EMBED_MODEL = os.getenv("EMBED_MODEL", "intfloat/multilingual-e5-base").strip()
 
 
 @lru_cache(maxsize=1)
@@ -17,6 +18,8 @@ def _model():
 
 def warmup() -> None:
     """Muat model embedding lebih awal supaya request chat pertama tidak cold-start."""
+    if not EMBED_MODEL:
+        return
     _model().encode(["query: warmup"], normalize_embeddings=True)
 
 
@@ -39,6 +42,8 @@ def vector_literal(vec: list[float]) -> str:
 
 
 def search_documents(query: str, top_k: int = 3) -> list[dict]:
+    if not EMBED_MODEL:
+        return []
     vec = vector_literal(embed_query(query))
     with get_conn() as conn, conn.cursor() as cur:
         cur.execute(

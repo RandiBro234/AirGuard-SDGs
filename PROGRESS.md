@@ -297,3 +297,10 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
   - handler update: tanpa chat diabaikan, `/start` (keyboard `request_location`), kirim lokasi (upsert subscriber + laporan), `/cek` belum terdaftar vs terdaftar, `/berhenti`, `/help`.
 - **`backend/main.py`:** logika jadwal diekstrak ke `_scheduler_due(now, last_run_date, last_attempt)` agar bisa diuji tanpa menunggu jam 06:00; perilaku loop tidak berubah.
 - **Verifikasi:** ketiga selfcheck (`test_chat_selfcheck`, `test_telegram_bot_selfcheck`, `test_pipeline_scheduler_selfcheck`) lulus; `airguard_backend` di-restart dan `/api/health` OK.
+
+
+### 36. Bersihkan Riwayat Repo dari CSV 60 MB (22 Des)
+- **Backup lokal:** `data/data_gabungan/airguard_preprocessed.csv` + `airguard_harian_kualitas_udara_jawa.csv` disalin ke `%TEMP%\airguard_bigfiles\` sebelum rewrite (file asli di disk tetap ada).
+- **`git filter-repo`** (`--invert-paths`): hapus `data/data_gabungan/airguard_preprocessed.csv` dan `dashboard/sample/airguard_preprocessed.csv` dari seluruh riwayat (semua branch), lalu `reflog expire` + `gc --prune=now --aggressive`.
+- **Hasil:** blob 60,4 MB hilang dari history; tidak ada file >50 MB di riwayat (terbesar tersisa `airguard_harian_kualitas_udara_jawa.csv` 34 MB, dipakai `db/seed.py`); hash commit ditulis ulang (`2c0bc65` = HEAD baru).
+- **Remote:** `origin` (repo sendiri) di-force-push semua branch; `upstream` (repo teman) tidak disentuh.

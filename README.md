@@ -51,7 +51,7 @@ React 19 + TypeScript + Vite 6 (CSS custom properties, tanpa UI kit) · FastAPI 
    ```
    Vite di `http://127.0.0.1:5173`, proxy `/api` → `http://127.0.0.1:8000`. `frontend/.env` (template di `frontend/.env.example`): `VITE_CHAT_ENABLED=true` menyalakan widget chat.
 
-Pipeline data + prediksi + broadcast Telegram berjalan otomatis tiap 06:00 WIB selama backend hidup (idempoten, catch-up bila backend baru hidup setelah 06:00).
+Pipeline data + prediksi + broadcast Telegram berjalan otomatis tiap 06:00 WIB selama backend hidup (idempoten, catch-up bila backend baru hidup setelah 06:00). Container backend punya healthcheck `/api/health` dan memuat model embedding di background saat startup (`rag.warmup`) agar request chat pertama tidak cold-start.
 
 ## Perintah penting
 

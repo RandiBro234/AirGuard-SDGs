@@ -15,6 +15,11 @@ def _model():
     return SentenceTransformer(EMBED_MODEL)
 
 
+def warmup() -> None:
+    """Muat model embedding lebih awal supaya request chat pertama tidak cold-start."""
+    _model().encode(["query: warmup"], normalize_embeddings=True)
+
+
 def embed_passages(texts: list[str]) -> list[list[float]]:
     vecs = _model().encode(
         [f"passage: {t}" for t in texts],

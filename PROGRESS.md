@@ -304,3 +304,9 @@ Semua 4 model memakai **LightGBM** dengan 24 fitur polutan + lag/rolling + kalen
 - **`git filter-repo`** (`--invert-paths`): hapus `data/data_gabungan/airguard_preprocessed.csv` dan `dashboard/sample/airguard_preprocessed.csv` dari seluruh riwayat (semua branch), lalu `reflog expire` + `gc --prune=now --aggressive`.
 - **Hasil:** blob 60,4 MB hilang dari history; tidak ada file >50 MB di riwayat (terbesar tersisa `airguard_harian_kualitas_udara_jawa.csv` 34 MB, dipakai `db/seed.py`); hash commit ditulis ulang (`2c0bc65` = HEAD baru).
 - **Remote:** `origin` (repo sendiri) di-force-push semua branch; `upstream` (repo teman) tidak disentuh.
+
+
+### 37. Healthcheck Backend + Warm-up Model Embedding (22 Des)
+- **`docker-compose.yml`:** backend sekarang punya `healthcheck` (`python -c` buka `http://127.0.0.1:8000/api/health`, interval 15s, timeout 10s, retries 5, start_period 30s).
+- **Warm-up embedding:** `backend/rag.py` tambah `warmup()` (load model + encode query dummy); `backend/main.py` lifespan menjalankan `_preload_rag_model()` di thread daemon `rag-warmup` saat startup supaya request chat pertama tidak cold-start dan boot API tidak tertahan.
+- **Verifikasi:** `docker compose build backend` + `up -d`; status container `healthy`; `POST /api/chat` pertama setelah restart selesai 48,7 dtk (mode `hybrid`); selfcheck backend lulus. README diperbarui.

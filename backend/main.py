@@ -61,11 +61,21 @@ def _daily_scheduler_loop(stop_event: threading.Event):
         stop_event.wait(30)
 
 
+def _preload_rag_model() -> None:
+    try:
+        from backend.rag import warmup
+
+        warmup()
+    except Exception as exc:
+        print(f"[warmup] model embedding gagal dimuat: {exc}")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     stop_event = threading.Event()
     sched = threading.Thread(target=_daily_scheduler_loop, args=(stop_event,), daemon=True)
     sched.start()
+    threading.Thread(target=_preload_rag_model, name="rag-warmup", daemon=True).start()
     tg_stop = start_telegram_polling()
     try:
         yield

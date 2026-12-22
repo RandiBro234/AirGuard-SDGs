@@ -7,7 +7,7 @@
   "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|manifest\\.webmanifest|sw\\.js|jawa-kabkota\\.json|jawa-satelit-102\\.jpg|favicon).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ],
